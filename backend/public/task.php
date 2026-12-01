@@ -49,7 +49,9 @@ $hintCount = mysqli_fetch_assoc($hintResult)['hintCount'];
         <nav>
             <a href="home.php">Home</a>
             <a href="create_task.php">New Task</a>
+            <a href="task_history.php">Task History</a>
             <a href="import_calendar.php">Import UTM Calendar</a>
+            <a href="profile.php">Profile</a>
             <a href="logout.php">Log Out</a>
         </nav>
     </header>
@@ -77,6 +79,14 @@ $hintCount = mysqli_fetch_assoc($hintResult)['hintCount'];
                 <div class="label" style="font-size:0.75rem;text-transform:uppercase;color:var(--muted);">Details</div>
                 <p><?php echo nl2br(htmlspecialchars($task['description'])); ?></p>
             <?php endif; ?>
+        </section>
+
+        <section class="card">
+            <div class="section-head">
+                <h3>⏱️ Focus Session & Wrap-up</h3>
+                <a class="btn btn-small" href="session_wrapup.php?task_id=<?php echo $taskId; ?>">Complete Wrap-up</a>
+            </div>
+            <p class="note">Wrap up your latest session, grow a fruit on your tree, and earn experience points.</p>
         </section>
 
         <section class="card">
