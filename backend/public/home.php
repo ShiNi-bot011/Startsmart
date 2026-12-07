@@ -166,6 +166,25 @@ $semesterInYear = (($selectedSemester - 1) % 2) + 1;
             <p>Pick a task, find what's blocking you, and get started.</p>
         </section>
 
+        <section class="card voice-dump-card">
+            <h2>🎙️ Voice dump</h2>
+            <p class="note">Say what is on your mind. Review the transcript and task details before saving.</p>
+            <form action="create_task.php" method="POST" id="voiceDumpForm">
+                <label class="field" for="voiceDumpText">Your task or assignment notes</label>
+                <textarea id="voiceDumpText" name="voice_dump_text" rows="4" required
+                          placeholder="Tap Start speaking and describe the assignment..."></textarea>
+                <p class="note" id="voiceDumpStatus" role="status" aria-live="polite">
+                    Speech recognition availability depends on your browser.
+                </p>
+                <p class="note">Your browser's speech service processes speech; this app does not upload an audio recording. The transcript is only saved with your task after you review and submit it.</p>
+                <div class="btn-row">
+                    <button type="button" class="btn btn-ghost" id="startVoiceDump">🎙️ Start speaking</button>
+                    <button type="button" class="btn btn-ghost" id="stopVoiceDump" disabled>Stop</button>
+                    <button type="submit" class="btn">Continue to task details →</button>
+                </div>
+            </form>
+        </section>
+
         <?php if ($message !== ''): ?><div class="alert alert-success"><?php echo htmlspecialchars($message); ?></div><?php endif; ?>
         <?php if ($error !== ''): ?><div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div><?php endif; ?>
 
@@ -273,5 +292,89 @@ $semesterInYear = (($selectedSemester - 1) % 2) + 1;
             <?php endwhile; ?>
         </section>
     </main>
+    <script>
+        (function () {
+            var input = document.getElementById('voiceDumpText');
+            var status = document.getElementById('voiceDumpStatus');
+            var startButton = document.getElementById('startVoiceDump');
+            var stopButton = document.getElementById('stopVoiceDump');
+            var Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+            if (!Recognition) {
+                status.textContent = 'Voice recognition is not available in this browser. You can still type or paste notes here.';
+                startButton.disabled = true;
+                return;
+            }
+
+            var recognition = new Recognition();
+            var recognitionStarting = false;
+            recognition.continuous = true;
+            recognition.interimResults = true;
+
+            recognition.onstart = function () {
+                recognitionStarting = false;
+                status.textContent = 'Listening… Speak naturally. Your transcript will appear here.';
+                startButton.disabled = true;
+                stopButton.disabled = false;
+            };
+
+            recognition.onresult = function (event) {
+                var interim = '';
+                for (var i = event.resultIndex; i < event.results.length; i++) {
+                    var text = event.results[i][0].transcript.trim();
+                    if (event.results[i].isFinal && text) {
+                        input.value = (input.value.trim() ? input.value.trim() + ' ' : '') + text;
+                    } else {
+                        interim += text;
+                    }
+                }
+                if (interim) {
+                    status.textContent = 'Listening… ' + interim;
+                }
+            };
+
+            recognition.onerror = function (event) {
+                recognitionStarting = false;
+                var messages = {
+                    'not-allowed': 'Microphone access was denied. Allow microphone access in your browser to use voice input.',
+                    'service-not-allowed': 'The browser speech service is unavailable. You can type or paste notes instead.',
+                    'no-speech': 'No speech was detected. Try again when you are ready.',
+                    'network': 'The browser speech service could not be reached. Check your connection and try again.'
+                };
+                status.textContent = messages[event.error] || 'Voice recognition stopped. You can retry or edit the transcript.';
+            };
+
+            recognition.onend = function () {
+                recognitionStarting = false;
+                startButton.disabled = false;
+                stopButton.disabled = true;
+                if (status.textContent.indexOf('Listening…') === 0) {
+                    status.textContent = input.value.trim()
+                        ? 'Voice input stopped. Review or edit your transcript before continuing.'
+                        : 'Voice input stopped. Start again or type your notes.';
+                }
+            };
+
+            startButton.addEventListener('click', function () {
+                if (recognitionStarting) {
+                    return;
+                }
+                recognitionStarting = true;
+                startButton.disabled = true;
+                status.textContent = 'Starting voice recognition…';
+                try {
+                    recognition.start();
+                } catch (error) {
+                    recognitionStarting = false;
+                    startButton.disabled = false;
+                    status.textContent = 'Could not start voice recognition: ' + error.message;
+                }
+            });
+
+            stopButton.addEventListener('click', function () {
+                recognition.stop();
+            });
+        }());
+    </script>
 </body>
 </html>

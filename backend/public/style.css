@@ -83,6 +83,9 @@ a:hover { text-decoration: underline; }
 }
 .section-head h2 { margin: 0; font-size: 1.2rem; }
 
+.voice-dump-card #voiceDumpStatus { min-height: 1.5em; margin: 0; }
+.voice-dump-card button:disabled { cursor: not-allowed; opacity: 0.6; transform: none; }
+
 /* ---------- Forms ---------- */
 label.field { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 14px; }
 label.field small { font-weight: 400; color: var(--muted); }
@@ -476,6 +479,7 @@ textarea { min-height: 100px; resize: vertical; }
   color: var(--muted);
   margin-bottom: 4px;
 }
+<<<<<<< HEAD
 
 
 /* ---------- Role switch (login/register) & admin ---------- */
@@ -518,3 +522,5 @@ ol.cl-edit { list-style: none; counter-reset: editstep; margin: 16px 0; padding:
 .cl-row::before { content: counter(editstep); flex: 0 0 26px; height: 26px; border-radius: 50%; background: #eef2ff; color: var(--primary); font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; justify-content: center; }
 .cl-row input[type="text"] { flex: 1; min-width: 0; }
 @media (max-width: 560px) { .cl-row { flex-wrap: wrap; } .cl-row input[type="text"] { flex-basis: calc(100% - 40px); } }
+=======
+>>>>>>> 4e5edcf72687378f8610826c55e24fe47a66898a

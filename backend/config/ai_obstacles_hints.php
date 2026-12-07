@@ -4,8 +4,10 @@
 // Named uniquely so teammates can build their own AI modules without merge conflicts.
 
 define('US005_US009_AI_PROVIDER', 'gemini'); // Options: 'gemini', 'groq', 'openai', 'openrouter'
+
 // Uses environment key if present, otherwise default configured key
 define('US005_US009_AI_API_KEY', getenv('GEMINI_API_KEY') ?: 'AQ.Ab8RN6LJmhwAiCV6A8udDLH7S2R6jZK5IU-dlR0WHb8-IWwbcw');
+define('US005_US009_AI_API_KEY', getenv('GEMINI_API_KEY') ?: '');
 define('US005_US009_AI_MODEL', 'gemini-flash-lite-latest');
 
 /**

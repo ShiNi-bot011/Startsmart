@@ -14,6 +14,7 @@ $duration = isset($_GET['duration']) ? (int) $_GET['duration'] : 25; // default 
 
 $message = '';
 $error = '';
+$sessionReady = true;
 $showSummary = false;
 $wrapUpSummary = null;
 
@@ -32,6 +33,11 @@ if (!$task) {
 if ($sessionId > 0) {
     $sessionQuery = mysqli_query($conn, "SELECT * FROM focus_sessions WHERE sessionId = $sessionId AND taskId = $taskId");
     $session = mysqli_fetch_assoc($sessionQuery);
+
+    if (!$session) {
+        $sessionReady = false;
+        $error = 'This focus session could not be found for the selected task. Return to the task and start a new focus session.';
+    }
 } else {
     // Look for the latest focus session or create one
     $sessionQuery = mysqli_query($conn, "SELECT * FROM focus_sessions WHERE taskId = $taskId ORDER BY sessionId DESC LIMIT 1");
@@ -42,6 +48,15 @@ if ($sessionId > 0) {
             VALUES ($taskId, '$now', '$now', $duration)");
         $sessionId = mysqli_insert_id($conn);
         $session = ['sessionId' => $sessionId, 'taskId' => $taskId, 'duration' => $duration];
+        if (mysqli_query($conn, "INSERT INTO focus_sessions (taskId, startTime, endTime, duration) 
+            VALUES ($taskId, '$now', '$now', $duration)")) {
+            $sessionId = mysqli_insert_id($conn);
+            $session = ['sessionId' => $sessionId, 'taskId' => $taskId, 'duration' => $duration];
+        } else {
+            $sessionReady = false;
+            error_log('StartSmart wrap-up could not create focus session: ' . mysqli_error($conn));
+            $error = 'Could not start a focus session for this task. Please return to the task and try again.';
+        }
     } else {
         $sessionId = (int) $session['sessionId'];
         $duration = (int) $session['duration'] > 0 ? (int) $session['duration'] : $duration;
@@ -50,6 +65,7 @@ if ($sessionId > 0) {
 
 // Handle Form Submission for Wrap-up
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_wrapup'])) {
+if ($sessionReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_wrapup'])) {
     $reflection = trim($_POST['reflection'] ?? '');
     $stepStatus = $_POST['step_status'] ?? ''; // 'Done', 'Partly done', 'Parked'
     $sessionLength = (int) ($_POST['session_length'] ?? $duration);
@@ -88,6 +104,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_wrapup'])) {
                 VALUES ($sessionId, '$reflectionEsc')
                 ON DUPLICATE KEY UPDATE reflection = '$reflectionEsc'";
             $saved = mysqli_query($conn, $fallbackSql);
+        $initialSaveError = null;
+        try {
+            $saved = mysqli_query($conn, $saveWrapupSql);
+        } catch (mysqli_sql_exception $e) {
+            $initialSaveError = $e;
+            error_log('StartSmart wrap-up full save failed (' . $e->getCode() . '): ' . $e->getMessage());
+        }
+
+        if (!$saved && $initialSaveError instanceof mysqli_sql_exception && $initialSaveError->getCode() === 1054) {
+            // Older databases may not yet have the US013 columns from migration 003.
+            $fallbackSql = "INSERT INTO session_wrapups (sessionId, reflection)
+                VALUES ($sessionId, '$reflectionEsc')
+                ON DUPLICATE KEY UPDATE reflection = '$reflectionEsc'";
+            try {
+                $saved = mysqli_query($conn, $fallbackSql);
+            } catch (mysqli_sql_exception $e) {
+                error_log('StartSmart wrap-up compatibility save failed (' . $e->getCode() . '): ' . $e->getMessage());
+                $error = 'The wrap-up database migration is missing, and this session could not be saved. In phpMyAdmin, select startsmart and run database/migrations/003_student_profile_wrapup_history.sql, then retry.';
+            }
         }
 
         if ($saved) {
@@ -149,6 +184,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_wrapup'])) {
             ];
         } else {
             $error = 'Saving wrap-up failed. Please review your answers and retry.';
+            if ($initialSaveError instanceof mysqli_sql_exception && $initialSaveError->getCode() === 1054) {
+                $error = 'The wrap-up database migration is missing, and the session could not be saved. In phpMyAdmin, select startsmart and run database/migrations/003_student_profile_wrapup_history.sql, then retry.';
+            } elseif ($initialSaveError instanceof mysqli_sql_exception) {
+                $error = 'The database rejected this wrap-up. Return to the task, start a new focus session, and retry. The server error log has details.';
+            } else {
+                $error = 'Could not save this wrap-up. Return to the task, start a new focus session, and retry.';
+            }
         }
     }
 }
