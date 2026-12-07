@@ -153,7 +153,9 @@ $semesterInYear = (($selectedSemester - 1) % 2) + 1;
         <nav>
             <a href="home.php">Home</a>
             <a href="create_task.php">New Task</a>
+            <a href="task_history.php">Task History</a>
             <a href="import_calendar.php">Import UTM Calendar</a>
+            <a href="profile.php">Profile</a>
             <a href="logout.php">Log Out</a>
         </nav>
     </header>

@@ -31,6 +31,18 @@ $hintResult = mysqli_query(
     "SELECT COUNT(*) AS hintCount FROM task_hint_requests WHERE taskId = $taskId AND studentId = $studentId"
 );
 $hintCount = mysqli_fetch_assoc($hintResult)['hintCount'];
+
+include '../config/checklist.php';
+$clSummary = null;
+try {
+    $clRow = cl_getChecklist($conn, $taskId);
+    if ($clRow) {
+        $clSummary = cl_progress(cl_getItems($conn, (int) $clRow['checklistId']));
+        $clSummary['accepted'] = (int) $clRow['isAccepted'] === 1;
+    }
+} catch (Throwable $e) {
+    $clSummary = null;
+}
 ?>
 
 <!DOCTYPE html>
@@ -49,7 +61,9 @@ $hintCount = mysqli_fetch_assoc($hintResult)['hintCount'];
         <nav>
             <a href="home.php">Home</a>
             <a href="create_task.php">New Task</a>
+            <a href="task_history.php">Task History</a>
             <a href="import_calendar.php">Import UTM Calendar</a>
+            <a href="profile.php">Profile</a>
             <a href="logout.php">Log Out</a>
         </nav>
     </header>
@@ -80,6 +94,14 @@ $hintCount = mysqli_fetch_assoc($hintResult)['hintCount'];
         </section>
 
         <section class="card">
+            <div class="section-head">
+                <h3>⏱️ Focus Session & Wrap-up</h3>
+                <a class="btn btn-small" href="session_wrapup.php?task_id=<?php echo $taskId; ?>">Complete Wrap-up</a>
+            </div>
+            <p class="note">Wrap up your latest session, grow a fruit on your tree, and earn experience points.</p>
+        </section>
+
+        <section class="card">
             <h3>🧩 Task Obstacle</h3>
             <?php if ($obstacle): ?>
                 <div class="callout">
@@ -92,6 +114,19 @@ $hintCount = mysqli_fetch_assoc($hintResult)['hintCount'];
             <?php else: ?>
                 <p class="note">No obstacle answers yet.</p>
                 <a class="btn btn-small" href="obstacles.php?task_id=<?php echo $taskId; ?>">Identify Obstacles</a>
+            <?php endif; ?>
+        </section>
+
+        <section class="card">
+            <div class="section-head">
+                <h3>📋 Checklist</h3>
+                <a class="btn btn-small" href="checklist.php?task_id=<?php echo $taskId; ?>"><?php echo ($clSummary && $clSummary['total'] > 0) ? 'View checklist' : 'Create checklist'; ?></a>
+            </div>
+            <?php if ($clSummary && $clSummary['total'] > 0): ?>
+                <p class="note"><?php echo $clSummary['done']; ?> of <?php echo $clSummary['total']; ?> steps done (<?php echo $clSummary['percent']; ?>%) ·
+                    <?php echo $clSummary['accepted'] ? 'Accepted' : 'Draft, not accepted yet'; ?></p>
+            <?php else: ?>
+                <p class="note">Break this task into small steps so it is easier to begin.</p>
             <?php endif; ?>
         </section>
 

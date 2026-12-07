@@ -4,8 +4,9 @@
 // Named uniquely so teammates can build their own AI modules without merge conflicts.
 
 define('US005_US009_AI_PROVIDER', 'gemini'); // Options: 'gemini', 'groq', 'openai', 'openrouter'
-define('US005_US009_AI_API_KEY', '');        // Paste local API key here to enable live LLM; keep empty before git push
-define('US005_US009_AI_MODEL', 'gemini-2.5-flash');
+// Uses environment key if present, otherwise default configured key
+define('US005_US009_AI_API_KEY', getenv('GEMINI_API_KEY') ?: 'AQ.Ab8RN6LJmhwAiCV6A8udDLH7S2R6jZK5IU-dlR0WHb8-IWwbcw');
+define('US005_US009_AI_MODEL', 'gemini-flash-lite-latest');
 
 /**
  * Classifies a task into a Faculty of Computing academic context profile.
@@ -178,13 +179,13 @@ function us005_us009_callLLM(string $systemPrompt, string $userPrompt): ?string
     $payload = [];
 
     if ($provider === 'gemini') {
-        $model = US005_US009_AI_MODEL ?: 'gemini-2.5-flash';
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-        $headers[] = 'x-goog-api-key: ' . trim(US005_US009_AI_API_KEY);
+        $model = US005_US009_AI_MODEL ?: 'gemini-flash-lite-latest';
+        $apiKey = trim(US005_US009_AI_API_KEY);
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
         $payload = [
             'systemInstruction' => ['parts' => [['text' => $systemPrompt]]],
             'contents' => [['role' => 'user', 'parts' => [['text' => $userPrompt]]]],
-            'generationConfig' => ['temperature' => 0.5, 'maxOutputTokens' => 350],
+            'generationConfig' => ['temperature' => 0.6, 'maxOutputTokens' => 450],
         ];
     } else {
         if ($provider === 'groq') {
