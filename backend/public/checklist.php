@@ -127,6 +127,7 @@ $taskTitle = $task['title'] ?? 'Task';
                 </ol>
 
                 <div class="btn-row" style="margin-top:16px;">
+                    <?php if ($isAccepted): ?><a class="btn" href="update_task_progress.php?task_id=<?php echo $taskId; ?>">Update progress</a><?php endif; ?>
                     <a class="btn" href="edit_checklist.php?task_id=<?php echo $taskId; ?>"><?php echo $isAccepted ? 'Edit checklist' : 'Edit &amp; accept'; ?></a>
                     <a class="btn btn-ghost" href="task.php?id=<?php echo $taskId; ?>">Back to task</a>
                 </div>

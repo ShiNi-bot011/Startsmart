@@ -2,6 +2,7 @@
 session_start();
 include '../config/database.php';
 include '../config/ai_obstacles_hints.php';
+include '../config/us005_obstacle_options_ai.php';
 
 if (!isset($_SESSION['studentId'])) {
     header('Location: login.php');
@@ -32,7 +33,7 @@ $latestObstacleRes = mysqli_query(
 );
 $latestObstacle = $latestObstacleRes ? mysqli_fetch_assoc($latestObstacleRes) : null;
 
-$promptSet = us005_getSubjectAwareObstaclePromptSet($task);
+$promptSet = us005_getAiObstaclePromptSet($task);
 $allowedCategories = array_merge($promptSet['categories'], ['Custom / Other']);
 $allowedSecondary = $promptSet['secondaryOptions'];
 
