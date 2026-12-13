@@ -7,13 +7,14 @@
 
 -- ---------------------------------------------------------------------
 -- 1. Entity: STUDENTS (Strong Entity)
--- Logical Model: STUDENTS (studentId, name, email, password, createdAt)
+-- Logical Model: STUDENTS (studentId, name, email, password, role, createdAt)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS students (
     studentId INT AUTO_INCREMENT,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL,
     password VARCHAR(255) NOT NULL,
+    role ENUM('student','admin') NOT NULL DEFAULT 'student',
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT pk_students PRIMARY KEY (studentId),
     CONSTRAINT uq_students_email UNIQUE (email)
@@ -101,11 +102,12 @@ CREATE TABLE IF NOT EXISTS task_hint_requests (
 
 -- ---------------------------------------------------------------------
 -- 5. Entity: CHECKLISTS (1:1 Composition: AcademicTask has 1 Checklist)
--- Logical Model: CHECKLISTS (checklistId, createdAt, taskId)
+-- Logical Model: CHECKLISTS (checklistId, isAccepted, createdAt, taskId)
 -- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS checklists (
     checklistId INT AUTO_INCREMENT,
     taskId INT NOT NULL,
+    isAccepted BOOLEAN NOT NULL DEFAULT FALSE,
     createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT pk_checklists PRIMARY KEY (checklistId),
     CONSTRAINT uq_checklists_task UNIQUE (taskId),
@@ -263,4 +265,21 @@ CREATE TABLE IF NOT EXISTS revision_items (
     CONSTRAINT pk_revision_items PRIMARY KEY (revisionItemId),
     CONSTRAINT fk_items_schedules FOREIGN KEY (scheduleId) 
         REFERENCES revision_schedules(scheduleId) ON DELETE CASCADE
+);
+
+-- ---------------------------------------------------------------------
+-- Password reset tokens (forgot password email flow)
+-- Only the SHA-256 hash of the emailed token is stored.
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS password_resets (
+    resetId INT AUTO_INCREMENT,
+    studentId INT NOT NULL,
+    tokenHash CHAR(64) NOT NULL,
+    expiresAt DATETIME NOT NULL,
+    usedAt DATETIME DEFAULT NULL,
+    createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT pk_password_resets PRIMARY KEY (resetId),
+    CONSTRAINT uq_password_resets_token UNIQUE (tokenHash),
+    CONSTRAINT fk_password_resets_students FOREIGN KEY (studentId)
+        REFERENCES students(studentId) ON DELETE CASCADE
 );

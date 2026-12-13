@@ -20,3 +20,7 @@ node_modules/
 # Logs
 *.log
 
+
+# Mail credentials and local mail log
+backend/config/mail.local.php
+backend/storage/*.log

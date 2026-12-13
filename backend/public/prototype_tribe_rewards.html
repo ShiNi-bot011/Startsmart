@@ -1,0 +1,1130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StartSmart Tribe Hub - Student Rewards & Section Sync Prototype</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #6366f1;
+            --primary-dark: #4f46e5;
+            --primary-light: #e0e7ff;
+            --accent: #f43f5e;
+            --amber: #f59e0b;
+            --amber-light: #fef3c7;
+            --emerald: #10b981;
+            --emerald-light: #d1fae5;
+            --bg: #0f172a;
+            --surface: #1e293b;
+            --surface-hover: #334155;
+            --surface-border: #334155;
+            --text-main: #f8fafc;
+            --text-muted: #94a3b8;
+            --radius-lg: 20px;
+            --radius-md: 14px;
+            --radius-sm: 8px;
+            --shadow-glow: 0 10px 30px -10px rgba(99, 102, 241, 0.4);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--text-main);
+            min-height: 100vh;
+            padding-bottom: 80px;
+        }
+
+        /* Top Bar */
+        .top-nav {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(16px);
+            border-bottom: 1px solid var(--surface-border);
+            padding: 16px 28px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            position: sticky;
+            top: 0;
+            z-index: 50;
+        }
+
+        .brand-cluster {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .brand-badge {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: white;
+            font-weight: 800;
+            font-size: 1.15rem;
+            padding: 6px 14px;
+            border-radius: var(--radius-sm);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .section-pill {
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: #cbd5e1;
+            font-size: 0.85rem;
+            font-weight: 600;
+            padding: 5px 12px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .section-dot {
+            width: 8px;
+            height: 8px;
+            background: var(--emerald);
+            border-radius: 50%;
+            box-shadow: 0 0 8px var(--emerald);
+        }
+
+        /* Points Pill Header */
+        .header-stats {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .points-chip {
+            background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(244, 63, 94, 0.15));
+            border: 1px solid rgba(245, 158, 11, 0.4);
+            padding: 8px 18px;
+            border-radius: 999px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+        .points-chip:hover {
+            transform: scale(1.04);
+            box-shadow: 0 0 16px rgba(245, 158, 11, 0.3);
+        }
+        .coin-icon {
+            font-size: 1.25rem;
+            animation: bounce 2s infinite;
+        }
+        @keyframes bounce {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-3px); }
+        }
+
+        .points-num {
+            font-size: 1.1rem;
+            color: #fbbf24;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Container */
+        .layout-container {
+            max-width: 1200px;
+            margin: 32px auto 0;
+            padding: 0 20px;
+        }
+
+        /* Hero Banner */
+        .hero-banner {
+            background: linear-gradient(135deg, #1e1b4b 0%, #312e81 50%, #4c1d95 100%);
+            border: 1px solid rgba(139, 92, 246, 0.3);
+            border-radius: var(--radius-lg);
+            padding: 36px 36px;
+            margin-bottom: 32px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 20px 40px -15px rgba(49, 46, 129, 0.5);
+        }
+
+        .hero-banner::after {
+            content: "🎓";
+            position: absolute;
+            right: 24px;
+            top: -10px;
+            font-size: 8rem;
+            opacity: 0.12;
+            pointer-events: none;
+        }
+
+        .hero-banner h1 {
+            font-size: 1.9rem;
+            font-weight: 800;
+            margin-bottom: 8px;
+            letter-spacing: -0.02em;
+        }
+
+        .hero-banner p {
+            color: #cbd5e1;
+            max-width: 680px;
+            line-height: 1.6;
+            font-size: 1rem;
+        }
+
+        .hero-actions {
+            display: flex;
+            gap: 14px;
+            margin-top: 22px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 12px 22px;
+            border-radius: var(--radius-md);
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            text-decoration: none;
+        }
+        .btn:hover {
+            background: var(--primary-dark);
+            transform: translateY(-2px);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+        }
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.18);
+        }
+
+        /* Tab Switcher */
+        .tab-bar {
+            display: flex;
+            gap: 12px;
+            border-bottom: 1px solid var(--surface-border);
+            padding-bottom: 16px;
+            margin-bottom: 28px;
+            overflow-x: auto;
+        }
+
+        .tab-btn {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid transparent;
+            padding: 10px 20px;
+            border-radius: 999px;
+            font-weight: 700;
+            font-size: 0.95rem;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .tab-btn:hover {
+            color: var(--text-main);
+            background: rgba(255, 255, 255, 0.05);
+        }
+        .tab-btn.active {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 14px rgba(99, 102, 241, 0.4);
+        }
+
+        /* Grid Content */
+        .content-grid {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 28px;
+        }
+        @media (max-width: 900px) {
+            .content-grid { grid-template-columns: 1fr; }
+        }
+
+        /* Cards */
+        .card {
+            background: var(--surface);
+            border: 1px solid var(--surface-border);
+            border-radius: var(--radius-lg);
+            padding: 24px;
+            margin-bottom: 24px;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.2);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 18px;
+        }
+
+        .card-title {
+            font-size: 1.2rem;
+            font-weight: 700;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        /* Section Sync Task Item */
+        .task-card {
+            background: #141f32;
+            border: 1px solid #334155;
+            border-radius: var(--radius-md);
+            padding: 18px;
+            margin-bottom: 14px;
+            transition: all 0.2s;
+        }
+        .task-card:hover {
+            border-color: #6366f1;
+            transform: translateX(4px);
+        }
+
+        .task-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+
+        .task-course {
+            font-size: 0.75rem;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            color: #818cf8;
+            text-transform: uppercase;
+        }
+
+        .verify-tag {
+            background: rgba(16, 185, 129, 0.15);
+            border: 1px solid rgba(16, 185, 129, 0.3);
+            color: #34d399;
+            font-size: 0.75rem;
+            font-weight: 700;
+            padding: 3px 10px;
+            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .task-name {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .task-meta {
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            font-size: 0.85rem;
+            color: var(--text-muted);
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .task-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 12px;
+            border-top: 1px solid #243247;
+        }
+
+        .uploader-info {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.85rem;
+            color: #cbd5e1;
+        }
+        .avatar-mini {
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            background: #8b5cf6;
+            color: white;
+            font-size: 0.75rem;
+            font-weight: 800;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .action-row {
+            display: flex;
+            gap: 8px;
+        }
+
+        .btn-sm {
+            padding: 6px 12px;
+            font-size: 0.82rem;
+            border-radius: var(--radius-sm);
+        }
+
+        /* Perks / Spend Points Grid */
+        .perks-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+            gap: 16px;
+        }
+
+        .perk-card {
+            background: #141f32;
+            border: 1px solid #334155;
+            border-radius: var(--radius-md);
+            padding: 18px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+            transition: all 0.2s;
+        }
+        .perk-card:hover {
+            border-color: #fbbf24;
+            box-shadow: 0 4px 18px rgba(251, 191, 36, 0.12);
+        }
+
+        .perk-badge {
+            position: absolute;
+            top: 14px;
+            right: 14px;
+            background: rgba(245, 158, 11, 0.2);
+            color: #fbbf24;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            font-weight: 700;
+            padding: 3px 8px;
+            border-radius: var(--radius-sm);
+            border: 1px solid rgba(245, 158, 11, 0.4);
+        }
+
+        .perk-icon {
+            font-size: 2.2rem;
+            margin-bottom: 12px;
+        }
+
+        .perk-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 6px;
+        }
+
+        .perk-desc {
+            font-size: 0.82rem;
+            color: var(--text-muted);
+            line-height: 1.5;
+            margin-bottom: 16px;
+        }
+
+        /* Live Activity Stream (Right Column) */
+        .stream-item {
+            display: flex;
+            gap: 12px;
+            padding: 12px 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+        .stream-item:last-child { border-bottom: none; }
+
+        .stream-icon {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: rgba(99, 102, 241, 0.15);
+            color: #818cf8;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 1.1rem;
+            flex-shrink: 0;
+        }
+
+        .stream-text {
+            font-size: 0.85rem;
+            line-height: 1.4;
+        }
+        .stream-text strong { color: white; }
+        .stream-time {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        /* Groupmate Tribe Card */
+        .tribe-tree-box {
+            background: linear-gradient(180deg, #16243b 0%, #111a2c 100%);
+            border: 1px solid #334155;
+            border-radius: var(--radius-md);
+            padding: 20px;
+            text-align: center;
+            margin-top: 14px;
+        }
+
+        .tree-graphic {
+            font-size: 4rem;
+            margin: 10px 0;
+            filter: drop-shadow(0 0 16px rgba(16, 185, 129, 0.3));
+        }
+
+        .tribe-members {
+            display: flex;
+            justify-content: center;
+            gap: -8px;
+            margin-top: 12px;
+        }
+
+        .member-bubble {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            border: 2px solid var(--surface);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            font-weight: 700;
+            color: white;
+            margin-left: -6px;
+        }
+
+        /* Modal Styles */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(15, 23, 42, 0.85);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+        }
+
+        .modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-box {
+            background: var(--surface);
+            border: 1px solid #475569;
+            border-radius: var(--radius-lg);
+            width: 90%;
+            max-width: 520px;
+            padding: 28px;
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
+            transform: scale(0.95);
+            transition: transform 0.25s ease;
+        }
+
+        .modal-overlay.active .modal-box {
+            transform: scale(1);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .modal-title {
+            font-size: 1.25rem;
+            font-weight: 800;
+        }
+
+        .close-btn {
+            background: transparent;
+            border: none;
+            color: var(--text-muted);
+            font-size: 1.4rem;
+            cursor: pointer;
+        }
+        .close-btn:hover { color: white; }
+
+        .form-input {
+            width: 100%;
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: white;
+            padding: 12px 16px;
+            border-radius: var(--radius-sm);
+            font-size: 0.95rem;
+            margin-bottom: 14px;
+        }
+        .form-input:focus {
+            outline: none;
+            border-color: var(--primary);
+        }
+
+        /* Toast notification */
+        .toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: #1e293b;
+            border: 1px solid var(--emerald);
+            color: white;
+            padding: 14px 22px;
+            border-radius: var(--radius-md);
+            font-weight: 600;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.4);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            z-index: 200;
+        }
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- Top Navigation Bar -->
+    <header class="top-nav">
+        <div class="brand-cluster">
+            <div class="brand-badge">🚀 StartSmart Tribe</div>
+            <div class="section-pill">
+                <span class="section-dot"></span>
+                <span>UTM SECD2523 · Sec 02 (Database)</span>
+            </div>
+        </div>
+
+        <div class="header-stats">
+            <div class="points-chip" onclick="switchTab('store')" title="Click to open Points Rewards Store">
+                <span class="coin-icon">🪙</span>
+                <div>
+                    <span style="font-size: 0.75rem; color: var(--text-muted); display: block;">Tribe Points</span>
+                    <span class="points-num" id="currentPoints">380</span>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="layout-container">
+        <!-- Hero Section -->
+        <section class="hero-banner">
+            <h1>Turn Procrastination Into Tribe Power 🛡️</h1>
+            <p>One person confirms the assignment; your entire section stays in sync. Upload verified homework & past exam tips to earn Tribe Points, then spend points to unlock elite student notes and focus perks.</p>
+            <div class="hero-actions">
+                <button class="btn" onclick="openModal('uploadModal')">
+                    <span>📤 Upload & Verify Homework (+50 Pts)</span>
+                </button>
+                <button class="btn btn-secondary" onclick="openModal('tipModal')">
+                    <span>💡 Share an Exam Tip (+25 Pts)</span>
+                </button>
+                <button class="btn btn-secondary" onclick="switchTab('store')">
+                    <span>🛍️ Rewards Store (What points buy)</span>
+                </button>
+            </div>
+        </section>
+
+        <!-- Navigation Tabs -->
+        <nav class="tab-bar">
+            <button class="tab-btn active" id="tab-sync" onclick="switchTab('sync')">📚 Section 02 Synced Tasks (4)</button>
+            <button class="tab-btn" id="tab-tips" onclick="switchTab('tips')">💡 Friends' Exam & Study Tips (8)</button>
+            <button class="tab-btn" id="tab-group" onclick="switchTab('group')">👥 My Project Tribe (Campfire)</button>
+            <button class="tab-btn" id="tab-store" onclick="switchTab('store')">🪙 Points Economy: What can you unlock?</button>
+        </nav>
+
+        <!-- Main Content Area -->
+        <div class="content-grid">
+            
+            <!-- LEFT MAIN COLUMN -->
+            <div class="main-column">
+
+                <!-- VIEW 1: SECTION AUTO-SYNCED HOMEWORK -->
+                <div id="view-sync" class="view-panel">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <div class="card-title">📡 Auto-Synced Tasks for Section 02</div>
+                                <span style="font-size:0.85rem; color:var(--text-muted);">Verified by your classmates. Add to your personal dashboard with 1 tap.</span>
+                            </div>
+                            <span class="section-pill">34 Students in Section</span>
+                        </div>
+
+                        <!-- Task 1 -->
+                        <div class="task-card">
+                            <div class="task-top">
+                                <span class="task-course">SECD2523 · Database Systems</span>
+                                <span class="verify-tag">✓ Verified by 6 Classmates</span>
+                            </div>
+                            <div class="task-name">Assignment 2: Schema Normalization & BCNF Proof</div>
+                            <div class="task-meta">
+                                <span>📅 Due: <strong>Dec 4 (Friday, 11:59 PM)</strong></span>
+                                <span>⚡ Weight: 15%</span>
+                                <span>📁 Attachment: <a href="#" style="color:#818cf8;">lab2_spec.pdf</a></span>
+                            </div>
+                            <div class="task-footer">
+                                <div class="uploader-info">
+                                    <div class="avatar-mini" style="background:#ec4899;">A</div>
+                                    <span>Uploaded by <strong>Ariff Rahman</strong> (+50 pts awarded)</span>
+                                </div>
+                                <div class="action-row">
+                                    <button class="btn btn-secondary btn-sm" onclick="upvoteTask(this)">👍 Helpful (6)</button>
+                                    <button class="btn btn-sm" onclick="claimTask('Assignment 2: Schema Normalization')">⚡ 1-Tap Add</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Task 2 -->
+                        <div class="task-card">
+                            <div class="task-top">
+                                <span class="task-course">SECV3104 · Web Programming</span>
+                                <span class="verify-tag">✓ Verified by 8 Classmates</span>
+                            </div>
+                            <div class="task-name">Mini Project Milestone 1: ERD & MySQL Auth Routes</div>
+                            <div class="task-meta">
+                                <span>📅 Due: <strong>Dec 8 (Tuesday)</strong></span>
+                                <span>👥 Mode: Group (3-4 Members)</span>
+                                <span>💡 2 Starter Steps Available</span>
+                            </div>
+                            <div class="task-footer">
+                                <div class="uploader-info">
+                                    <div class="avatar-mini" style="background:#3b82f6;">S</div>
+                                    <span>Uploaded by <strong>Sarah Lim</strong></span>
+                                </div>
+                                <div class="action-row">
+                                    <button class="btn btn-secondary btn-sm" onclick="upvoteTask(this)">👍 Helpful (8)</button>
+                                    <button class="btn btn-sm" onclick="claimTask('Mini Project Milestone 1')">⚡ 1-Tap Add</button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Task 3 (Exam) -->
+                        <div class="task-card" style="border-left: 4px solid #f59e0b;">
+                            <div class="task-top">
+                                <span class="task-course" style="color:#fbbf24;">FINAL EXAM TIMETABLE</span>
+                                <span class="verify-tag" style="color:#fbbf24; border-color:#fbbf24; background:rgba(245, 158, 11, 0.1);">🏛️ Verified UTM Timetable</span>
+                            </div>
+                            <div class="task-name">SECJ2013 Database Systems: Final Exam</div>
+                            <div class="task-meta">
+                                <span>📅 Exam Date: <strong>Dec 18, 9:00 AM - 11:30 AM</strong></span>
+                                <span>📍 Hall: <strong>N24 Examination Hall 1</strong></span>
+                                <span>⏳ <strong>21 Days Left</strong></span>
+                            </div>
+                            <div class="task-footer">
+                                <div class="uploader-info">
+                                    <div class="avatar-mini" style="background:#10b981;">T</div>
+                                    <span>Verified by Academic Rep <strong>Tamim</strong></span>
+                                </div>
+                                <div class="action-row">
+                                    <button class="btn btn-sm" style="background:#f59e0b; color:#000;" onclick="claimTask('SECJ2013 Final Exam Revision')">📅 Generate 3-Week Revision Plan</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- VIEW 2: WHAT POINTS CAN BE USED FOR (THE REWARD ECONOMY) -->
+                <div id="view-store" class="view-panel" style="display:none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <div class="card-title">🪙 Tribe Points Rewards & Perks</div>
+                                <span style="font-size:0.85rem; color:var(--text-muted);">Spend your points earned from uploading homework and sharing helpful study insights.</span>
+                            </div>
+                            <div class="points-num" style="font-size:1.4rem;">Balance: <span id="storePoints">380</span> Pts</div>
+                        </div>
+
+                        <div class="perks-grid">
+                            
+                            <!-- Perk 1 -->
+                            <div class="perk-card">
+                                <span class="perk-badge">100 PTS</span>
+                                <div class="perk-icon">📑</div>
+                                <div class="perk-title">Unlock Senior's A+ Cheatsheet</div>
+                                <div class="perk-desc">SECD2523 BCNF & SQL 2-page concise formula & syntax summary by Dean's List alumni.</div>
+                                <button class="btn btn-secondary btn-sm" onclick="redeemPerk(100, 'Senior Cheatsheet')">Unlock Resource</button>
+                            </div>
+
+                            <!-- Perk 2 -->
+                            <div class="perk-card">
+                                <span class="perk-badge">150 PTS</span>
+                                <div class="perk-icon">🎯</div>
+                                <div class="perk-title">High-Yield Exam Scope Predictor</div>
+                                <div class="perk-desc">AI scans the last 3 semesters' past-year exam question distributions to highlight top 5 expected topics.</div>
+                                <button class="btn btn-secondary btn-sm" onclick="redeemPerk(150, 'Exam Scope Predictor')">Run AI Predictor</button>
+                            </div>
+
+                            <!-- Perk 3 -->
+                            <div class="perk-card">
+                                <span class="perk-badge">50 PTS</span>
+                                <div class="perk-icon">🛡️</div>
+                                <div class="perk-title">Procrastination Streak Freeze</div>
+                                <div class="perk-desc">Takes the anxiety away when you're sick or taking a break. Freezes your subject tree so no fruits fall.</div>
+                                <button class="btn btn-secondary btn-sm" onclick="redeemPerk(50, 'Streak Shield')">Activate Shield</button>
+                            </div>
+
+                            <!-- Perk 4 -->
+                            <div class="perk-card">
+                                <span class="perk-badge">80 PTS</span>
+                                <div class="perk-icon">☕</div>
+                                <div class="perk-title">Campus Coffee / Print Voucher</div>
+                                <div class="perk-desc">Redeem a RM5 digital voucher for Faculty of Computing cafe or print shop (Hackathon Partner Demo).</div>
+                                <button class="btn btn-secondary btn-sm" onclick="redeemPerk(80, 'RM5 Cafe Voucher')">Claim RM5 Voucher</button>
+                            </div>
+
+                            <!-- Perk 5 -->
+                            <div class="perk-card">
+                                <span class="perk-badge">120 PTS</span>
+                                <div class="perk-icon">🌟</div>
+                                <div class="perk-title">Exclusive "Golden Apple" Fruit</div>
+                                <div class="perk-desc">Spawns a rare animated Golden Apple on your profile tree and group tribe grove.</div>
+                                <button class="btn btn-secondary btn-sm" onclick="redeemPerk(120, 'Golden Apple Avatar')">Grow Golden Apple</button>
+                            </div>
+
+                            <!-- Perk 6 -->
+                            <div class="perk-card">
+                                <span class="perk-badge">60 PTS</span>
+                                <div class="perk-icon">🤖</div>
+                                <div class="perk-title">AI Essay / Report Rubric Audit</div>
+                                <div class="perk-desc">Feed your draft report; AI audits your section headers against the UTM rubric before submission.</div>
+                                <button class="btn btn-secondary btn-sm" onclick="redeemPerk(60, 'AI Rubric Audit')">Audit Draft</button>
+                            </div>
+
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIEW 3: FRIEND TIPS & EXAM REVISION -->
+                <div id="view-tips" class="view-panel" style="display:none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <div class="card-title">💡 Peer Insights & Exam "Life Savers"</div>
+                            <button class="btn btn-sm" onclick="openModal('tipModal')">+ Share a Tip (+25 pts)</button>
+                        </div>
+
+                        <div class="task-card">
+                            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                                <span class="task-course">SECD2523 · EXAM STRATEGY</span>
+                                <span style="font-size:0.8rem; color:#fbbf24;">⭐ 18 Upvotes</span>
+                            </div>
+                            <p style="font-size:0.95rem; line-height:1.5; color:#f1f5f9; margin-bottom:10px;">
+                                "Don't waste time memorizing 1NF/2NF definitions word-for-word. Dr. Nor always tests question 2 as an unnormalized invoice table with repeating groups. Just practice converting invoice to 3NF directly."
+                            </p>
+                            <div class="task-footer">
+                                <div class="uploader-info">
+                                    <div class="avatar-mini" style="background:#10b981;">H</div>
+                                    <span>Shared by <strong>Harith</strong> (Year 2)</span>
+                                </div>
+                                <button class="btn btn-secondary btn-sm" onclick="upvoteTip(this)">❤️ Helpful (+1)</button>
+                            </div>
+                        </div>
+
+                        <div class="task-card">
+                            <div style="display:flex; justify-content:space-between; margin-bottom:6px;">
+                                <span class="task-course">SECV3104 · LAB 3 BUG ALERT</span>
+                                <span style="font-size:0.8rem; color:#fbbf24;">⭐ 12 Upvotes</span>
+                            </div>
+                            <p style="font-size:0.95rem; line-height:1.5; color:#f1f5f9; margin-bottom:10px;">
+                                "If your PHP session dies immediately on MAMP Mac, change session.save_path in php.ini to /tmp. Saved me 3 hours of debugging last night!"
+                            </p>
+                            <div class="task-footer">
+                                <div class="uploader-info">
+                                    <div class="avatar-mini" style="background:#f43f5e;">L</div>
+                                    <span>Shared by <strong>Shi Ni</strong></span>
+                                </div>
+                                <button class="btn btn-secondary btn-sm" onclick="upvoteTip(this)">❤️ Helpful (+1)</button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+                <!-- VIEW 4: GROUPMATE TRIBE CAMPFIRE -->
+                <div id="view-group" class="view-panel" style="display:none;">
+                    <div class="card">
+                        <div class="card-header">
+                            <div>
+                                <div class="card-title">👥 Project Tribe: "Team CyberRooster"</div>
+                                <span style="font-size:0.85rem; color:var(--text-muted);">Database Systems Project Group · 4 Members</span>
+                            </div>
+                            <span class="verify-tag" style="background:rgba(99, 102, 241, 0.2); color:#818cf8; border-color:#818cf8;">Group Code: #UTM-889</span>
+                        </div>
+
+                        <div class="tribe-tree-box">
+                            <span style="font-size:0.85rem; color:#34d399; font-weight:700;">🌳 SHARED TRIBE GROVE (14 FRUITS GROWN TOGETHER)</span>
+                            <div class="tree-graphic">🌳🍎🍏🍎🍎</div>
+                            <p style="color:#cbd5e1; font-size:0.9rem;">"When one of us moves, the tree grows. No teammate left behind."</p>
+                            
+                            <div class="tribe-members">
+                                <div class="member-bubble" style="background:#ec4899;" title="Sarah Lim (UI/UX) - 4 Fruits">S</div>
+                                <div class="member-bubble" style="background:#3b82f6;" title="Lai Shi Ni (Backend) - 5 Fruits">L</div>
+                                <div class="member-bubble" style="background:#10b981;" title="Harith (Testing) - 3 Fruits">H</div>
+                                <div class="member-bubble" style="background:#f59e0b;" title="You (Database) - 2 Fruits">Y</div>
+                            </div>
+                        </div>
+
+                        <h3 style="margin:24px 0 12px; font-size:1.1rem;">⚡ De-Conflicted Task Slices (AI-Generated)</h3>
+                        
+                        <div class="task-card">
+                            <div class="task-top">
+                                <span class="task-course">SLICE 1 · YOUR ASSIGNED PART</span>
+                                <span class="verify-tag">Active Focus</span>
+                            </div>
+                            <div class="task-name">Relational Schema & 3NF Normalization Proof</div>
+                            <div class="task-meta">
+                                <span>Atomic 2-Min Action: <strong>Draw primary keys for Students & Courses table</strong></span>
+                            </div>
+                            <div class="task-footer">
+                                <span>Status: <strong>In Progress</strong></span>
+                                <button class="btn btn-sm" onclick="startFocusTribe()">⏱️ Start 15-Min Tribe Focus</button>
+                            </div>
+                        </div>
+
+                        <div class="task-card">
+                            <div class="task-top">
+                                <span class="task-course">SLICE 2 · SARAH LIM</span>
+                                <span style="color:#34d399; font-size:0.8rem; font-weight:700;">✓ Completed Yesterday</span>
+                            </div>
+                            <div class="task-name">System UI Wireframes & Persona Flow</div>
+                            <div class="task-footer">
+                                <span style="color:var(--text-muted); font-size:0.85rem;">Sarah earned 30 XP & dropped an apple onto the Grove</span>
+                                <button class="btn btn-secondary btn-sm" disabled>View Figma Export</button>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- RIGHT SIDEBAR (LIVE SECTION ACTIVITY & LEADERBOARD) -->
+            <div class="sidebar-column">
+                
+                <!-- Live Activity Feed -->
+                <div class="card">
+                    <div class="card-title" style="font-size:1.05rem; margin-bottom:14px;">⚡ Section 02 Live Stream</div>
+                    
+                    <div class="stream-item">
+                        <div class="stream-icon">📤</div>
+                        <div>
+                            <div class="stream-text"><strong>Ariff</strong> uploaded <strong>SECD2523 Assignment 2</strong></div>
+                            <div class="stream-time">10 mins ago · Earned +50 Pts</div>
+                        </div>
+                    </div>
+
+                    <div class="stream-item">
+                        <div class="stream-icon">🍎</div>
+                        <div>
+                            <div class="stream-text"><strong>Sarah</strong> completed a 25m Focus Session</div>
+                            <div class="stream-time">24 mins ago · Grew a Ruby Apple</div>
+                        </div>
+                    </div>
+
+                    <div class="stream-item">
+                        <div class="stream-icon">💡</div>
+                        <div>
+                            <div class="stream-text"><strong>Shi Ni</strong> shared a MAMP Mac bugfix tip</div>
+                            <div class="stream-time">1 hour ago · Upvoted 12 times</div>
+                        </div>
+                    </div>
+
+                    <div class="stream-item">
+                        <div class="stream-icon">🪙</div>
+                        <div>
+                            <div class="stream-text"><strong>You</strong> unlocked <strong>Senior A+ Cheatsheet</strong></div>
+                            <div class="stream-time">Yesterday · Spent 100 Pts</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Section Leaderboard / Scouts -->
+                <div class="card">
+                    <div class="card-title" style="font-size:1.05rem; margin-bottom:14px;">🏆 Top Section Scouts & Sages</div>
+                    
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <span style="font-size:0.9rem;">1. Ariff Rahman (Year 3)</span>
+                        <span style="font-weight:700; color:#fbbf24;">820 Pts 🧭</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <span style="font-size:0.9rem;">2. Sarah Lim</span>
+                        <span style="font-weight:700; color:#cbd5e1;">640 Pts 📜</span>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                        <span style="font-size:0.9rem;">3. You</span>
+                        <span style="font-weight:700; color:#f59e0b;" id="leaderboardUserPoints">380 Pts 🌟</span>
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </main>
+
+    <!-- MODAL 1: UPLOAD & VERIFY HOMEWORK -->
+    <div class="modal-overlay" id="uploadModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">📤 Upload & Verify Homework for Section 02</div>
+                <button class="close-btn" onclick="closeModal('uploadModal')">&times;</button>
+            </div>
+            <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:16px;">
+                Earn <strong>+50 Tribe Points</strong> when 3 classmates verify your uploaded assignment details.
+            </p>
+            <form onsubmit="handleUpload(event)">
+                <label style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:6px;">Course Code</label>
+                <select class="form-input" required>
+                    <option value="SECD2523">SECD2523 - Database Systems (Sec 02)</option>
+                    <option value="SECV3104">SECV3104 - Web Programming (Sec 02)</option>
+                    <option value="SECJ1013">SECJ1013 - Programming Technique (Sec 02)</option>
+                </select>
+
+                <label style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:6px;">Assignment / Quiz Title</label>
+                <input type="text" class="form-input" id="uploadTitle" placeholder="e.g. Lab 3: Relational Algebra & SQL Views" required>
+
+                <label style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:6px;">Official Due Date & Time</label>
+                <input type="datetime-local" class="form-input" required>
+
+                <label style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:6px;">Lecturer's Guidelines / PDF / Link (Optional)</label>
+                <input type="text" class="form-input" placeholder="Paste Google Drive / Moodle link or brief notes">
+
+                <button type="submit" class="btn" style="width:100%; justify-content:center;">Post to Section (+50 Pts)</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- MODAL 2: SHARE A PEER TIP -->
+    <div class="modal-overlay" id="tipModal">
+        <div class="modal-box">
+            <div class="modal-header">
+                <div class="modal-title">💡 Share a Study Tip / Bug Fix</div>
+                <button class="close-btn" onclick="closeModal('tipModal')">&times;</button>
+            </div>
+            <p style="font-size:0.85rem; color:var(--text-muted); margin-bottom:16px;">
+                Help your coursemates overcome a tough step. Earn <strong>+25 Tribe Points</strong> upfront + 10 points per upvote.
+            </p>
+            <form onsubmit="handleTip(event)">
+                <label style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:6px;">Target Course</label>
+                <select class="form-input">
+                    <option>SECD2523 - Database Systems</option>
+                    <option>SECV3104 - Web Programming</option>
+                    <option>General Study / Exam Technique</option>
+                </select>
+
+                <label style="font-size:0.85rem; font-weight:700; display:block; margin-bottom:6px;">Your Advice / Quick Solution</label>
+                <textarea class="form-input" id="tipText" rows="3" placeholder="e.g. For question 4, don't write joins with commas; use standard ANSI INNER JOIN or you lose 2 marks." required></textarea>
+
+                <button type="submit" class="btn" style="width:100%; justify-content:center;">Post Tip to Friends (+25 Pts)</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- TOAST NOTIFICATION -->
+    <div class="toast" id="toast">
+        <span id="toastIcon">🎉</span>
+        <span id="toastMsg">Notification message</span>
+    </div>
+
+    <!-- Interactive Prototype JavaScript -->
+    <script>
+        let userPoints = 380;
+
+        function updatePoints(amount, reason) {
+            userPoints += amount;
+            document.getElementById('currentPoints').innerText = userPoints;
+            document.getElementById('storePoints').innerText = userPoints;
+            document.getElementById('leaderboardUserPoints').innerText = userPoints + ' Pts 🌟';
+            showToast((amount > 0 ? `+${amount}` : `${amount}`) + ' Points: ' + reason, amount > 0 ? '🪙' : '🛍️');
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.view-panel').forEach(el => el.style.display = 'none');
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+
+            document.getElementById('view-' + tabId).style.display = 'block';
+            document.getElementById('tab-' + tabId).classList.add('active');
+        }
+
+        function openModal(id) {
+            document.getElementById(id).classList.add('active');
+        }
+
+        function closeModal(id) {
+            document.getElementById(id).classList.remove('active');
+        }
+
+        function showToast(msg, icon = '🎉') {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            document.getElementById('toastIcon').innerText = icon;
+            toast.classList.add('show');
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        function claimTask(taskName) {
+            showToast(`Added "${taskName}" to your Personal Task Board! Starter Step ready.`, '⚡');
+        }
+
+        function upvoteTask(btn) {
+            btn.innerHTML = '❤️ Verified (7)';
+            btn.style.color = '#34d399';
+            btn.disabled = true;
+            showToast('You confirmed this task for Section 02!', '👍');
+        }
+
+        function upvoteTip(btn) {
+            btn.innerHTML = '❤️ Thanked';
+            btn.style.color = '#f43f5e';
+            btn.disabled = true;
+            showToast('Helpful tip noted! Uploader received +10 karma points.', '❤️');
+        }
+
+        function redeemPerk(cost, perkName) {
+            if (userPoints >= cost) {
+                updatePoints(-cost, `Unlocked "${perkName}"`);
+            } else {
+                showToast(`Not enough points! You need ${cost} points (have ${userPoints}).`, '⚠️');
+            }
+        }
+
+        function handleUpload(e) {
+            e.preventDefault();
+            const title = document.getElementById('uploadTitle').value;
+            closeModal('uploadModal');
+            updatePoints(50, `Uploaded verified assignment "${title}"`);
+            setTimeout(() => {
+                showToast(`"${title}" is now broadcasting to 34 students in Section 02!`, '📡');
+            }, 1000);
+        }
+
+        function handleTip(e) {
+            e.preventDefault();
+            closeModal('tipModal');
+            updatePoints(25, 'Shared study tip with classmates');
+        }
+
+        function startFocusTribe() {
+            showToast('Broadcasting: You are now in a 15-min focus session with Team CyberRooster!', '🔥');
+        }
+    </script>
+</body>
+</html>

@@ -1,13 +1,19 @@
 <?php
 session_start();
 include '../config/database.php';
+include '../config/admin.php';
+
+// Make database problems throw exceptions so they can be explained below
+mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 $error = '';
+$registerAs = (($_POST['register_as'] ?? 'student') === 'admin') ? 'admin' : 'student';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
     $email = strtolower(trim($_POST['email'] ?? ''));
     $password = $_POST['password'] ?? '';
+    $adminCode = (string) ($_POST['admin_code'] ?? '');
 
     if ($name === '' || $email === '' || $password === '') {
         $error = 'Please fill in all fields.';
@@ -15,50 +21,46 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $error = 'Please enter a valid email address.';
     } elseif (strlen($password) < 8) {
         $error = 'Password must be at least 8 characters.';
+    } elseif ($registerAs === 'admin' && !adminRegistrationEnabled()) {
+        $error = 'Admin registration is turned off because no invite code has been set. Open backend/config/admin.php, replace CHANGE-ME with your own code, save the file, and try again.';
+    } elseif ($registerAs === 'admin' && !hash_equals(ADMIN_INVITE_CODE, $adminCode)) {
+        $error = 'Invalid admin invite code.';
     } elseif (!$conn) {
         $error = 'Unable to connect to the database. Please try again later.';
     } else {
-        $checkStmt = mysqli_prepare($conn, 'SELECT studentId FROM students WHERE email = ? LIMIT 1');
-        if ($checkStmt) {
+        try {
+            $checkStmt = mysqli_prepare($conn, 'SELECT studentId FROM students WHERE email = ? LIMIT 1');
             mysqli_stmt_bind_param($checkStmt, 's', $email);
             mysqli_stmt_execute($checkStmt);
-            $checkResult = mysqli_stmt_get_result($checkStmt);
-            $existing = $checkResult ? mysqli_fetch_assoc($checkResult) : null;
+            $existing = mysqli_fetch_assoc(mysqli_stmt_get_result($checkStmt));
             mysqli_stmt_close($checkStmt);
 
             if ($existing) {
                 $error = 'That email is already registered. Please log in or use another email address.';
             } else {
                 $passwordHash = password_hash($password, PASSWORD_DEFAULT);
-                $insertStmt = mysqli_prepare($conn, 'INSERT INTO students (name, email, password) VALUES (?, ?, ?)');
+                $role = $registerAs;
+                $insertStmt = mysqli_prepare($conn, 'INSERT INTO students (name, email, password, role) VALUES (?, ?, ?, ?)');
+                mysqli_stmt_bind_param($insertStmt, 'ssss', $name, $email, $passwordHash, $role);
+                mysqli_stmt_execute($insertStmt);
+                $newId = mysqli_insert_id($conn);
+                mysqli_stmt_close($insertStmt);
 
-                if ($insertStmt) {
-                    mysqli_stmt_bind_param($insertStmt, 'sss', $name, $email, $passwordHash);
-                    try {
-                        $inserted = mysqli_stmt_execute($insertStmt);
-                        if ($inserted) {
-                            session_regenerate_id(true);
-                            $_SESSION['studentId'] = mysqli_insert_id($conn);
-                            $_SESSION['studentName'] = $name;
-                            mysqli_stmt_close($insertStmt);
-                            header('Location: home.php');
-                            exit;
-                        }
-                        $error = 'Could not create account. Please try again.';
-                    } catch (mysqli_sql_exception $e) {
-                        if ((int) $e->getCode() === 1062) {
-                            $error = 'That email is already registered. Please log in or use another email address.';
-                        } else {
-                            $error = 'Could not create account right now. Please try again later.';
-                        }
-                    }
-                    mysqli_stmt_close($insertStmt);
-                } else {
-                    $error = 'Registration could not be processed right now. Please try again later.';
-                }
+                session_regenerate_id(true);
+                $_SESSION['studentId'] = $newId;
+                $_SESSION['studentName'] = $name;
+                $_SESSION['role'] = $role;
+                header('Location: ' . ($role === 'admin' ? 'admin.php' : 'home.php'));
+                exit;
             }
-        } else {
-            $error = 'Registration could not be processed right now. Please try again later.';
+        } catch (mysqli_sql_exception $e) {
+            if ((int) $e->getCode() === 1062) {
+                $error = 'That email is already registered. Please log in or use another email address.';
+            } elseif ((int) $e->getCode() === 1054 || stripos($e->getMessage(), 'role') !== false) {
+                $error = 'The database is missing the "role" column. In phpMyAdmin, open the startsmart database and run database/migrations/004_admin_role.sql, then try again.';
+            } else {
+                $error = 'Could not create account right now. Please try again later.';
+            }
         }
     }
 }
@@ -86,6 +88,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         <?php endif; ?>
 
         <form action="register.php" method="POST">
+            <div class="role-switch" role="radiogroup" aria-label="Register as">
+                <label><input type="radio" name="register_as" value="student" <?php echo $registerAs === 'student' ? 'checked' : ''; ?>> Student</label>
+                <label><input type="radio" name="register_as" value="admin" <?php echo $registerAs === 'admin' ? 'checked' : ''; ?>> Admin</label>
+            </div>
+
             <label class="field">Name
                 <input type="text" name="name" placeholder="Your full name" value="<?php echo htmlspecialchars($_POST['name'] ?? '', ENT_QUOTES, 'UTF-8'); ?>" required>
             </label>
@@ -98,10 +105,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="password" name="password" placeholder="Create a password" required>
             </label>
 
+            <label class="field" id="adminCodeField" <?php echo $registerAs === 'admin' ? '' : 'hidden'; ?>>Admin invite code
+                <input type="password" name="admin_code" placeholder="Enter the admin invite code" autocomplete="off">
+                <?php if (!adminRegistrationEnabled()): ?>
+                    <small>No invite code is set yet. Set one in backend/config/admin.php first.</small>
+                <?php endif; ?>
+            </label>
+
             <button type="submit" class="btn-block">Create Account</button>
         </form>
 
         <p class="alt">Already have an account? <a href="login.php">Login here</a></p>
     </div>
+
+    <script>
+        document.querySelectorAll('input[name="register_as"]').forEach(function (radio) {
+            radio.addEventListener('change', function () {
+                document.getElementById('adminCodeField').hidden = this.value !== 'admin' || !this.checked;
+            });
+        });
+    </script>
 </body>
 </html>

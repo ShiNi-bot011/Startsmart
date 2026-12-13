@@ -25,7 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (mysqli_num_rows($subjectCheck) === 0) {
         $error = 'Choose one of your subjects.';
     } elseif ($title === '') {
-        $error = 'Task description cannot be empty.';
+        $error = 'Task title cannot be empty.';
     } elseif (!in_array($taskType, ['General', 'Exam Prep', 'Major Project'])) {
         $error = 'Choose a valid task type.';
     } elseif ($taskType === 'Exam Prep' && $dueDate === '') {
@@ -35,6 +35,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         !checkdate((int) substr($dueDate, 5, 2), (int) substr($dueDate, 8, 2), (int) substr($dueDate, 0, 4))
     )) {
         $error = 'Enter a valid due date.';
+    } elseif ($dueDate !== '' && strtotime($dueDate) < strtotime('today')) {
+        $error = 'Due date cannot be earlier than today.';
     } elseif ($taskType === 'Exam Prep' && strtotime($dueDate) <= strtotime('today')) {
         $error = 'Exam date must be in the future.';
     } else {
@@ -60,6 +62,10 @@ $subjects = mysqli_query(
     $conn,
     "SELECT * FROM subjects WHERE studentId = $studentId ORDER BY semesterNumber, sortOrder, subjectId"
 );
+$subjectList = [];
+while ($row = mysqli_fetch_assoc($subjects)) {
+    $subjectList[] = $row;
+}
 ?>
 
 <!DOCTYPE html>
@@ -69,69 +75,133 @@ $subjects = mysqli_query(
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Create Task - StartSmart</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <style>
+        .chip-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 8px 0 16px;
+        }
+        .chip-btn {
+            background: #fff;
+            border: 1px solid var(--border);
+            padding: 6px 14px;
+            border-radius: 999px;
+            font-size: 0.88rem;
+            color: var(--text);
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .chip-btn:hover {
+            border-color: var(--primary);
+            background: #eef2ff;
+            color: var(--primary);
+        }
+    </style>
 </head>
 <body>
     <header class="navbar">
         <a class="brand" href="home.php">🚀 StartSmart</a>
         <nav>
             <a href="home.php">Home</a>
-            <a href="create_task.php">New Task</a>
+            <a href="create_task.php" class="active">New Task</a>
+            <a href="task_history.php">Task History</a>
             <a href="import_calendar.php">Import UTM Calendar</a>
+            <a href="profile.php">Profile</a>
             <a href="logout.php">Log Out</a>
         </nav>
     </header>
 
     <main class="container">
         <section class="card">
-            <h2>📝 Create Academic Task</h2>
-            <p class="note">Tell us what you need to do. Next, we'll help you figure out what's in the way.</p>
+            <h2>📝 Add Academic Task</h2>
+            <p class="note">Designed for lowest resistance: pick quick suggestions or type your own title.</p>
 
             <?php if ($error !== ''): ?>
                 <div class="alert alert-error"><?php echo htmlspecialchars($error); ?></div>
             <?php endif; ?>
 
-            <form action="create_task.php" method="POST">
+            <form action="create_task.php" method="POST" id="taskForm">
                 <label class="field">Subject
-                    <select name="subject_id" required>
+                    <select name="subject_id" id="subjectSelect" required>
                         <option value="">Choose a subject</option>
-                        <?php while ($subject = mysqli_fetch_assoc($subjects)): ?>
+                        <?php foreach ($subjectList as $subject): ?>
                             <option value="<?php echo $subject['subjectId']; ?>">
                                 Year <?php echo intdiv((int) $subject['semesterNumber'] - 1, 2) + 1; ?>,
                                 Semester <?php echo (((int) $subject['semesterNumber'] - 1) % 2) + 1; ?> —
                                 <?php echo htmlspecialchars($subject['subjectName']); ?>
                             </option>
-                        <?php endwhile; ?>
+                        <?php endforeach; ?>
                     </select>
                 </label>
 
-                <label class="field">Task description
-                    <input type="text" name="title" maxlength="150" placeholder="e.g. Write the SRS test cases" required>
+                <!-- 1-Tap Quick Task Suggestions to eliminate typing resistance -->
+                <div style="margin-top: 10px;">
+                    <span style="font-size:0.85rem; font-weight:600; color:var(--muted);">⚡ 1-Tap quick suggestions:</span>
+                    <div class="chip-container">
+                        <button type="button" class="chip-btn" onclick="fillTitle('Draft Lab Report 1')">📄 Lab Report</button>
+                        <button type="button" class="chip-btn" onclick="fillTitle('Chapter 1 & 2 Revision')">📖 Lecture Revision</button>
+                        <button type="button" class="chip-btn" onclick="fillTitle('Database SQL Assignment')">💾 SQL Assignment</button>
+                        <button type="button" class="chip-btn" onclick="fillTitle('Sprint Planning & Slides')">📊 Milestone Slides</button>
+                        <button type="button" class="chip-btn" onclick="fillTitle('Solve Past Year Quiz')">📝 Practice Quiz</button>
+                    </div>
+                </div>
+
+                <label class="field">Task description / title
+                    <input type="text" name="title" id="titleInput" maxlength="150" placeholder="e.g. Write the SRS test cases" required>
                 </label>
 
-                <label class="field">Additional details <small>(optional)</small>
-                    <textarea name="description"></textarea>
-                </label>
+                <div class="form-row-2">
+                    <label class="field">Task type
+                        <select name="task_type" id="taskTypeSelect" required onchange="handleTypeChange()">
+                            <option value="General" selected>General</option>
+                            <option value="Exam Prep">Exam Prep</option>
+                            <option value="Major Project">Major Project</option>
+                        </select>
+                    </label>
 
-                <label class="field">Task type
-                    <select name="task_type" required>
-                        <option value="General">General</option>
-                        <option value="Exam Prep">Exam Prep</option>
-                        <option value="Major Project">Major Project</option>
-                    </select>
-                </label>
+                    <label class="field">Due date <small>(optional for General)</small>
+                        <input type="date" name="due_date" id="dueDateInput" min="<?php echo date('Y-m-d'); ?>">
+                    </label>
+                </div>
 
-                <label class="field">Due date <small>(required for Exam Prep)</small>
-                    <input type="date" name="due_date">
-                </label>
+                <!-- Collapsible optional details -->
+                <details style="margin: 14px 0 20px;">
+                    <summary style="cursor:pointer; color:var(--primary); font-size:0.9rem; font-weight:600;">
+                        ➕ Add more details? <small>(optional)</small>
+                    </summary>
+                    <label class="field" style="margin-top:10px;">Additional details
+                        <textarea name="description" rows="2" placeholder="Brief notes or requirements..."></textarea>
+                    </label>
+                </details>
 
                 <div class="btn-row">
-                    <button type="submit">Save Task</button>
+                    <button type="submit" class="btn">Save &amp; Identify Obstacle →</button>
                     <a class="btn btn-ghost" href="home.php">Cancel</a>
                 </div>
             </form>
         </section>
     </main>
+
+    <script>
+        function fillTitle(text) {
+            document.getElementById('titleInput').value = text;
+            var subSelect = document.getElementById('subjectSelect');
+            if (subSelect.selectedIndex === 0 && subSelect.options.length > 1) {
+                subSelect.selectedIndex = 1;
+            }
+        }
+        function handleTypeChange() {
+            var type = document.getElementById('taskTypeSelect').value;
+            var dueInput = document.getElementById('dueDateInput');
+            if (type === 'Exam Prep') {
+                dueInput.required = true;
+            } else {
+                dueInput.required = false;
+            }
+        }
+    </script>
 </body>
 </html>
