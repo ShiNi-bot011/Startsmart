@@ -30,6 +30,8 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
   const [wsDuration, setWsDuration] = useState(2);
   const [addedSteps, setAddedSteps] = useState({});
   const [customMins, setCustomMins] = useState({});
+  const [newStepText, setNewStepText] = useState('');
+  const [newStepMins, setNewStepMins] = useState(10);
 
   // Inline Step-4 Bloom Ring Timer for any checklist item
   const [activeTimer, setActiveTimer] = useState(null); // { itemId, text, totalSeconds, seconds, running }
@@ -91,6 +93,14 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
     if (alreadyExists || addedSteps[key]) return;
     setAddedSteps((prev) => ({ ...prev, [key]: true }));
     onAddCheck(task.taskId, stepText);
+  }
+
+  function handleCreateCustomStep() {
+    const clean = newStepText.trim();
+    if (!clean) return;
+    const label = /\b\d+\s*m(?:in)?\b/i.test(clean) ? clean : `${clean} (${newStepMins}m)`;
+    setNewStepText('');
+    onAddCheck(task.taskId, label);
   }
 
   function startChecklistTimer(item) {
@@ -265,6 +275,38 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
                 <span className="spec-kicker">1-Click Checklist</span>
                 <span className="mini-badge">{task.progress}%</span>
+              </div>
+
+              <div className="input-row" style={{ gap: 6 }}>
+                <input
+                  type="text"
+                  className="text-input"
+                  style={{ padding: '7px 10px', fontSize: '0.78rem' }}
+                  value={newStepText}
+                  onChange={(e) => setNewStepText(e.target.value)}
+                  onKeyDown={(e) => e.key === 'Enter' && handleCreateCustomStep()}
+                  placeholder="Add your own step..."
+                />
+                <button
+                  type="button"
+                  className="mini-badge"
+                  title="Estimated time for this step"
+                  style={{ cursor: 'pointer', flexShrink: 0 }}
+                  onClick={() => {
+                    const idx = PRESET_MINS.indexOf(newStepMins);
+                    setNewStepMins(PRESET_MINS[(idx + 1) % PRESET_MINS.length]);
+                  }}
+                >
+                  {newStepMins}m
+                </button>
+                <button
+                  type="button"
+                  className="btn-primary"
+                  style={{ padding: '7px 12px', fontSize: '0.74rem', flexShrink: 0 }}
+                  onClick={handleCreateCustomStep}
+                >
+                  + Add
+                </button>
               </div>
 
               <div>
