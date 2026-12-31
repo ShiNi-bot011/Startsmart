@@ -31,12 +31,15 @@ $error = '';
  */
 function admin_extractSemesterCalendarPdf(string $pdfBytes): ?array
 {
+    if (function_exists('startsmart_isTokenSaverEnabled') && startsmart_isTokenSaverEnabled()) {
+        return null;
+    }
     $apiKey = defined('US005_US009_AI_API_KEY') ? trim(US005_US009_AI_API_KEY) : '';
     if ($apiKey === '' || !function_exists('curl_init')) {
         return null;
     }
     $model = defined('US005_US009_AI_MODEL') && US005_US009_AI_MODEL ? US005_US009_AI_MODEL : 'gemini-flash-lite-latest';
-    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
+    $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
 
     $prompt = "Extract the Semester I and Semester II start and end dates from this university Academic Calendar PDF.\n"
         . "Return ONLY valid JSON array:\n"
@@ -58,7 +61,7 @@ function admin_extractSemesterCalendarPdf(string $pdfBytes): ?array
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
         CURLOPT_POST => true,
-        CURLOPT_HTTPHEADER => ['Content-Type: application/json'],
+        CURLOPT_HTTPHEADER => ['Content-Type: application/json', 'x-goog-api-key: ' . $apiKey],
         CURLOPT_POSTFIELDS => json_encode($payload),
         CURLOPT_TIMEOUT => 25,
         CURLOPT_SSL_VERIFYPEER => false,
@@ -135,6 +138,70 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 $message = "Imported {$count} semester term(s) from the Academic Calendar PDF.";
             }
         }
+    } elseif (isset($_POST['update_admin_profile'])) {
+        $newName = trim($_POST['admin_name'] ?? '');
+        $newEmail = trim($_POST['admin_email'] ?? '');
+        if ($newName === '' || !filter_var($newEmail, FILTER_VALIDATE_EMAIL)) {
+            $error = 'Please enter a valid admin name and email.';
+        } else {
+            $up = mysqli_prepare($conn, 'UPDATE students SET name = ?, email = ? WHERE studentId = ?');
+            mysqli_stmt_bind_param($up, 'ssi', $newName, $newEmail, $adminId);
+            if (mysqli_stmt_execute($up)) {
+                $message = 'Admin profile updated.';
+            } else {
+                $error = 'Could not update admin profile (email may already be in use).';
+            }
+            mysqli_stmt_close($up);
+        }
+    } elseif (isset($_POST['change_admin_password'])) {
+        $curPw = (string) ($_POST['current_password'] ?? '');
+        $newPw = (string) ($_POST['new_password'] ?? '');
+        $confPw = (string) ($_POST['confirm_password'] ?? '');
+        $pwRes = mysqli_query($conn, "SELECT password FROM students WHERE studentId = $adminId LIMIT 1");
+        $pwRow = $pwRes ? mysqli_fetch_assoc($pwRes) : null;
+        if (!$pwRow || !password_verify($curPw, (string) $pwRow['password'])) {
+            $error = 'Current password is incorrect.';
+        } elseif (strlen($newPw) < 6) {
+            $error = 'New password must be at least 6 characters.';
+        } elseif ($newPw !== $confPw) {
+            $error = 'New password and confirmation do not match.';
+        } else {
+            $hash = password_hash($newPw, PASSWORD_DEFAULT);
+            $up = mysqli_prepare($conn, 'UPDATE students SET password = ? WHERE studentId = ?');
+            mysqli_stmt_bind_param($up, 'si', $hash, $adminId);
+            mysqli_stmt_execute($up);
+            mysqli_stmt_close($up);
+            $message = 'Admin password changed successfully.';
+        }
+    } elseif (isset($_POST['update_account'])) {
+        $targetId = (int) ($_POST['target_id'] ?? 0);
+        $uName = trim($_POST['u_name'] ?? '');
+        $uEmail = trim($_POST['u_email'] ?? '');
+        $uRole = in_array($_POST['u_role'] ?? 'student', ['student', 'admin'], true) ? $_POST['u_role'] : 'student';
+        $uSem = max(1, min(8, (int) ($_POST['u_semester'] ?? 5)));
+        if ($targetId > 0 && $uName !== '' && filter_var($uEmail, FILTER_VALIDATE_EMAIL)) {
+            $up = mysqli_prepare($conn, 'UPDATE students SET name = ?, email = ?, role = ?, currentSemester = ? WHERE studentId = ?');
+            mysqli_stmt_bind_param($up, 'sssii', $uName, $uEmail, $uRole, $uSem, $targetId);
+            if (mysqli_stmt_execute($up)) {
+                $message = "Account #{$targetId} updated.";
+            } else {
+                $error = 'Could not update account.';
+            }
+            mysqli_stmt_close($up);
+        } else {
+            $error = 'Invalid account details.';
+        }
+    } elseif (isset($_POST['delete_account'])) {
+        $targetId = (int) ($_POST['target_id'] ?? 0);
+        if ($targetId === $adminId) {
+            $error = 'You cannot delete your own logged-in admin account.';
+        } elseif ($targetId > 0) {
+            $del = mysqli_prepare($conn, 'DELETE FROM students WHERE studentId = ?');
+            mysqli_stmt_bind_param($del, 'i', $targetId);
+            mysqli_stmt_execute($del);
+            mysqli_stmt_close($del);
+            $message = "Account #{$targetId} deleted.";
+        }
     } elseif (isset($_POST['run_rollover'])) {
         $stuRes = mysqli_query($conn, "SELECT studentId FROM students WHERE role = 'student'");
         $updated = 0;
@@ -145,6 +212,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $message = "Checked semester rollover & archived past semesters for {$updated} student account(s).";
     }
 }
+
+$adminProfileRes = mysqli_query($conn, "SELECT studentId, name, email, createdAt FROM students WHERE studentId = $adminId LIMIT 1");
+$adminProfile = $adminProfileRes ? mysqli_fetch_assoc($adminProfileRes) : ['name' => 'Admin', 'email' => '', 'createdAt' => ''];
+$lastRegRes = mysqli_query($conn, "SELECT name, email, createdAt FROM students ORDER BY createdAt DESC, studentId DESC LIMIT 1");
+$lastRegistered = $lastRegRes ? mysqli_fetch_assoc($lastRegRes) : null;
 
 $stats = ['students' => 0, 'admins' => 0, 'subjects' => 0, 'tasks' => 0];
 $res = mysqli_query($conn, "SELECT
@@ -266,23 +338,83 @@ $users = mysqli_query($conn, "SELECT s.studentId, s.name, s.email, s.role, s.cur
         </section>
 
         <section class="card">
-            <h2>All Accounts</h2>
+            <h2>Admin Profile</h2>
+            <p class="note" style="margin-bottom:14px;">
+                Registered: <strong><?php echo htmlspecialchars((string) ($adminProfile['createdAt'] ?? '—'), ENT_QUOTES, 'UTF-8'); ?></strong>
+                <?php if ($lastRegistered): ?>
+                    · Last Registered Account: <strong><?php echo htmlspecialchars($lastRegistered['name'], ENT_QUOTES, 'UTF-8'); ?></strong>
+                    (<?php echo htmlspecialchars($lastRegistered['email'], ENT_QUOTES, 'UTF-8'); ?> · <?php echo htmlspecialchars((string) $lastRegistered['createdAt'], ENT_QUOTES, 'UTF-8'); ?>)
+                <?php endif; ?>
+            </p>
+            <div class="form-row-2" style="align-items:start;">
+                <form method="POST">
+                    <h3 style="margin-bottom:10px;">Personal Details</h3>
+                    <label class="field">Name
+                        <input type="text" name="admin_name" value="<?php echo htmlspecialchars((string) ($adminProfile['name'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" required>
+                    </label>
+                    <label class="field">Email
+                        <input type="email" name="admin_email" value="<?php echo htmlspecialchars((string) ($adminProfile['email'] ?? ''), ENT_QUOTES, 'UTF-8'); ?>" required>
+                    </label>
+                    <button type="submit" name="update_admin_profile" value="1" class="btn-small">Save Profile</button>
+                </form>
+
+                <form method="POST">
+                    <h3 style="margin-bottom:10px;">Change Password</h3>
+                    <label class="field">Current Password
+                        <input type="password" name="current_password" required>
+                    </label>
+                    <label class="field">New Password
+                        <input type="password" name="new_password" minlength="6" required>
+                    </label>
+                    <label class="field">Confirm New Password
+                        <input type="password" name="confirm_password" minlength="6" required>
+                    </label>
+                    <button type="submit" name="change_admin_password" value="1" class="btn-small">Update Password</button>
+                </form>
+            </div>
+        </section>
+
+        <section class="card">
+            <h2>Manage Student &amp; Admin Accounts (US017)</h2>
             <div class="table-wrap">
                 <table class="admin-table">
                     <thead>
-                        <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Current Semester</th><th>Active Subjects</th><th>Tasks</th><th>Joined</th></tr>
+                        <tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Semester</th><th>Subjects</th><th>Tasks</th><th>Joined</th><th>Actions</th></tr>
                     </thead>
                     <tbody>
-                    <?php if ($users): while ($u = mysqli_fetch_assoc($users)): ?>
+                    <?php if ($users): while ($u = mysqli_fetch_assoc($users)): $uid = (int) $u['studentId']; ?>
                         <tr>
-                            <td><?php echo (int) $u['studentId']; ?></td>
-                            <td><?php echo htmlspecialchars($u['name'], ENT_QUOTES, 'UTF-8'); ?></td>
-                            <td><?php echo htmlspecialchars($u['email'], ENT_QUOTES, 'UTF-8'); ?></td>
-                            <td><span class="badge badge-<?php echo $u['role'] === 'admin' ? 'admin' : 'student'; ?>"><?php echo htmlspecialchars($u['role'], ENT_QUOTES, 'UTF-8'); ?></span></td>
-                            <td><?php echo $u['role'] === 'student' ? htmlspecialchars(sem_formatLabel((int) ($u['currentSemester'] ?? 5))) : '—'; ?></td>
+                            <td><?php echo $uid; ?></td>
+                            <td>
+                                <input form="edit-acc-<?php echo $uid; ?>" type="text" name="u_name" value="<?php echo htmlspecialchars($u['name'], ENT_QUOTES, 'UTF-8'); ?>" style="margin:0; padding:5px 8px; min-width:120px;">
+                            </td>
+                            <td>
+                                <input form="edit-acc-<?php echo $uid; ?>" type="email" name="u_email" value="<?php echo htmlspecialchars($u['email'], ENT_QUOTES, 'UTF-8'); ?>" style="margin:0; padding:5px 8px; min-width:165px;">
+                            </td>
+                            <td>
+                                <select form="edit-acc-<?php echo $uid; ?>" name="u_role" style="margin:0; padding:5px 8px; width:auto;">
+                                    <option value="student" <?php echo $u['role'] === 'student' ? 'selected' : ''; ?>>student</option>
+                                    <option value="admin" <?php echo $u['role'] === 'admin' ? 'selected' : ''; ?>>admin</option>
+                                </select>
+                            </td>
+                            <td>
+                                <input form="edit-acc-<?php echo $uid; ?>" type="number" name="u_semester" min="1" max="8" value="<?php echo (int) ($u['currentSemester'] ?? 5); ?>" style="margin:0; padding:5px 8px; width:64px;">
+                            </td>
                             <td><?php echo (int) $u['subjectCount']; ?></td>
                             <td><?php echo (int) $u['taskCount']; ?></td>
-                            <td><?php echo htmlspecialchars(substr($u['createdAt'], 0, 10), ENT_QUOTES, 'UTF-8'); ?></td>
+                            <td><?php echo htmlspecialchars(substr((string) $u['createdAt'], 0, 10), ENT_QUOTES, 'UTF-8'); ?></td>
+                            <td style="white-space:nowrap;">
+                                <form id="edit-acc-<?php echo $uid; ?>" method="POST" style="display:inline;">
+                                    <input type="hidden" name="target_id" value="<?php echo $uid; ?>">
+                                    <button type="submit" name="update_account" value="1" class="btn-small">Save</button>
+                                </form>
+                                <?php if ($uid !== $adminId): ?>
+                                    <form method="POST" style="display:inline;" onsubmit="return confirm('Delete account #<?php echo $uid; ?>?');">
+                                        <input type="hidden" name="target_id" value="<?php echo $uid; ?>">
+                                        <button type="submit" name="delete_account" value="1" class="btn-small btn-danger">Delete</button>
+                                    </form>
+                                <?php endif; ?>
+                            </td>
                         </tr>
                     <?php endwhile; endif; ?>
                     </tbody>

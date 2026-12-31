@@ -32,8 +32,9 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
   const [newStepText, setNewStepText] = useState('');
   const [newStepMins, setNewStepMins] = useState(10);
 
-  // Inline Step-4 Bloom Ring Timer for any checklist item
-  const [activeTimer, setActiveTimer] = useState(null); // { itemId, text, totalSeconds, seconds, running }
+  // Inline Step-4 Bloom Ring Timer + Optional Reflection Wrap-up
+  const [activeTimer, setActiveTimer] = useState(null); // { itemId, text, totalSeconds, seconds, running, wrapUp }
+  const [wrapReflection, setWrapReflection] = useState('');
 
   useEffect(() => {
     if (!activeTimer || !activeTimer.running) return;
@@ -42,22 +43,13 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
         if (!prev || !prev.running) return prev;
         if (prev.seconds <= 1) {
           clearInterval(id);
-          if (task) {
-            onToggleCheck(task.taskId, prev.itemId);
-            onHarvest({
-              taskId: task.taskId,
-              subjectId: task.subjectId,
-              duration: Math.max(1, Math.round(prev.totalSeconds / 60)),
-              note: prev.text,
-            });
-          }
-          return null;
+          return { ...prev, seconds: 0, running: false, wrapUp: true };
         }
         return { ...prev, seconds: prev.seconds - 1 };
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [activeTimer?.running, activeTimer?.itemId, task, onToggleCheck, onHarvest]);
+  }, [activeTimer?.running, activeTimer?.itemId]);
 
   if (!task) {
     return (
@@ -105,12 +97,30 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
   function startChecklistTimer(item) {
     const mins = customMins[item.itemId] ?? estimateMinutesForStep(item.text);
     const total = mins * 60;
+    setWrapReflection('');
     setActiveTimer({
       itemId: item.itemId,
       text: item.text,
       totalSeconds: total,
       seconds: total,
       running: true,
+      wrapUp: false,
+    });
+  }
+
+  function completeTimerAndHarvest() {
+    if (!activeTimer) return;
+    const doneItem = activeTimer;
+    const refText = wrapReflection.trim();
+    const note = refText !== '' ? `${doneItem.text} — Reflection: ${refText}` : doneItem.text;
+    setActiveTimer(null);
+    setWrapReflection('');
+    onToggleCheck(task.taskId, doneItem.itemId);
+    onHarvest({
+      taskId: task.taskId,
+      subjectId: task.subjectId,
+      duration: Math.max(1, Math.round(doneItem.totalSeconds / 60)),
+      note,
     });
   }
 
@@ -134,50 +144,66 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
         {activeTimer ? (
           <div style={{ textAlign: 'center', padding: '12px 0' }}>
             <div className="spec-kicker" style={{ marginBottom: 4 }}>
-              Focus Timer · Growing Fruit on {task.code}
+              {activeTimer.wrapUp ? `Session Wrap-up · View anytime on ${task.code} Tree` : `Focus Timer · Growing Fruit on ${task.code}`}
             </div>
             <h2 className="ritual-heading" style={{ fontSize: '1.5rem', marginBottom: 10 }}>
               {activeTimer.text}
             </h2>
-            <div className="bloom-ring-wrap">
-              <svg viewBox="0 0 210 210">
-                <circle cx="105" cy="105" r="92" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="7" />
-                <circle
-                  cx="105" cy="105" r="92" fill="none" stroke="var(--accent)" strokeWidth="7"
-                  strokeLinecap="round" strokeDasharray="578.05" strokeDashoffset={timerDashOffset}
-                  style={{ transition: 'stroke-dashoffset 0.5s linear' }}
+            {activeTimer.wrapUp ? (
+              <div style={{ maxWidth: 460, margin: '12px auto 0', textAlign: 'left' }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  Optional Reflection <small style={{ opacity: 0.7 }}>(leave blank to skip)</small>
+                </label>
+                <textarea
+                  className="text-input"
+                  rows={3}
+                  style={{ width: '100%', resize: 'vertical', marginBottom: 14 }}
+                  value={wrapReflection}
+                  onChange={(e) => setWrapReflection(e.target.value)}
+                  placeholder="How did this step go? Leave blank if you want to skip."
                 />
-              </svg>
-              <div className="bloom-time">
-                <strong>{timerMins}:{timerSecs}</strong>
-                <span>{activeTimer.running ? 'Focus in bloom' : 'Paused'}</span>
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <button className="btn-subtle" onClick={() => setActiveTimer((p) => (p ? { ...p, wrapUp: false } : null))}>
+                    Back to Timer
+                  </button>
+                  <button className="btn-primary gold" onClick={completeTimerAndHarvest}>
+                    <Cherry size={15} /> {wrapReflection.trim() ? 'Save Reflection & Harvest Fruit' : 'Skip & Harvest Fruit (+25 XP)'}
+                  </button>
+                </div>
               </div>
-            </div>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
-              <button className="btn-subtle" onClick={() => setActiveTimer(null)}>Back to Checklist</button>
-              <button
-                className="btn-subtle"
-                onClick={() => setActiveTimer((p) => (p ? { ...p, running: !p.running } : null))}
-              >
-                {activeTimer.running ? 'Pause' : 'Resume'}
-              </button>
-              <button
-                className="btn-primary gold"
-                onClick={() => {
-                  const doneItem = activeTimer;
-                  setActiveTimer(null);
-                  onToggleCheck(task.taskId, doneItem.itemId);
-                  onHarvest({
-                    taskId: task.taskId,
-                    subjectId: task.subjectId,
-                    duration: Math.max(1, Math.round(doneItem.totalSeconds / 60)),
-                    note: doneItem.text,
-                  });
-                }}
-              >
-                <Cherry size={15} /> Complete Step &amp; Harvest Fruit
-              </button>
-            </div>
+            ) : (
+              <>
+                <div className="bloom-ring-wrap">
+                  <svg viewBox="0 0 210 210">
+                    <circle cx="105" cy="105" r="92" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="7" />
+                    <circle
+                      cx="105" cy="105" r="92" fill="none" stroke="var(--accent)" strokeWidth="7"
+                      strokeLinecap="round" strokeDasharray="578.05" strokeDashoffset={timerDashOffset}
+                      style={{ transition: 'stroke-dashoffset 0.5s linear' }}
+                    />
+                  </svg>
+                  <div className="bloom-time">
+                    <strong>{timerMins}:{timerSecs}</strong>
+                    <span>{activeTimer.running ? 'Focus in bloom' : 'Paused'}</span>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <button className="btn-subtle" onClick={() => setActiveTimer(null)}>Back to Checklist</button>
+                  <button
+                    className="btn-subtle"
+                    onClick={() => setActiveTimer((p) => (p ? { ...p, running: !p.running } : null))}
+                  >
+                    {activeTimer.running ? 'Pause' : 'Resume'}
+                  </button>
+                  <button
+                    className="btn-primary gold"
+                    onClick={() => setActiveTimer((p) => (p ? { ...p, running: false, wrapUp: true } : null))}
+                  >
+                    <Cherry size={15} /> Finish &amp; Wrap Up
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <div className="chat-layout">

@@ -14,6 +14,8 @@ export default function RitualOverlay({ tasks, onHarvest }) {
   const [fog, setFog] = useState('big');
   const [seconds, setSeconds] = useState(120);
   const [running, setRunning] = useState(false);
+  const [showWrapUp, setShowWrapUp] = useState(false);
+  const [reflection, setReflection] = useState('');
 
   useEffect(() => {
     if (!running || step !== 4) return;
@@ -22,19 +24,26 @@ export default function RitualOverlay({ tasks, onHarvest }) {
         if (s <= 1) {
           clearInterval(id);
           setRunning(false);
-          onHarvest({
-            taskId: selectedTask?.taskId || 0,
-            subjectId: selectedTask?.subjectId || 0,
-            duration: 2,
-            note: selectedTask ? SEED_BY_FOG[fog](selectedTask) : 'Completed 2-minute starter seed',
-          });
+          setShowWrapUp(true);
           return 0;
         }
         return s - 1;
       });
     }, 1000);
     return () => clearInterval(id);
-  }, [running, step, selectedTask, fog, onHarvest]);
+  }, [running, step]);
+
+  function finishAndHarvest() {
+    setRunning(false);
+    const defaultNote = selectedTask ? SEED_BY_FOG[fog](selectedTask) : 'Completed 2-minute starter seed';
+    const note = reflection.trim() !== '' ? `Reflection: ${reflection.trim()}` : defaultNote;
+    onHarvest({
+      taskId: selectedTask?.taskId || 0,
+      subjectId: selectedTask?.subjectId || 0,
+      duration: 2,
+      note,
+    });
+  }
 
   const mins = String(Math.floor(seconds / 60)).padStart(2, '0');
   const secs = String(seconds % 60).padStart(2, '0');
@@ -107,41 +116,60 @@ export default function RitualOverlay({ tasks, onHarvest }) {
 
         {step === 4 && (
           <div>
-            <div className="spec-kicker" style={{ marginBottom: 4 }}>Step 4 of 4 · Growing Fruit</div>
+            <div className="spec-kicker" style={{ marginBottom: 4 }}>
+              {showWrapUp ? 'Session Wrap-up · View anytime on your 3D Tree' : 'Step 4 of 4 · Growing Fruit'}
+            </div>
             <h2 className="ritual-heading" style={{ fontSize: '1.4rem', marginBottom: 10 }}>
               {selectedTask ? `${selectedTask.code} · ${selectedTask.title}` : 'Focus Seed'}
             </h2>
-            <div className="bloom-ring-wrap">
-              <svg viewBox="0 0 210 210">
-                <circle cx="105" cy="105" r="92" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="7" />
-                <circle
-                  cx="105" cy="105" r="92" fill="none" stroke="var(--accent)" strokeWidth="7"
-                  strokeLinecap="round" strokeDasharray="578.05" strokeDashoffset={dashOffset}
-                  style={{ transition: 'stroke-dashoffset 0.5s linear' }}
+
+            {showWrapUp ? (
+              <div style={{ textAlign: 'left', marginTop: 12 }}>
+                <label style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-secondary)', marginBottom: 6 }}>
+                  Optional Reflection <small style={{ opacity: 0.7 }}>(leave blank to skip)</small>
+                </label>
+                <textarea
+                  className="text-input"
+                  rows={3}
+                  style={{ width: '100%', resize: 'vertical', marginBottom: 14 }}
+                  value={reflection}
+                  onChange={(e) => setReflection(e.target.value)}
+                  placeholder="What did you finish or what is your next tiny step? (Optional)"
                 />
-              </svg>
-              <div className="bloom-time">
-                <strong>{mins}:{secs}</strong>
-                <span>{running ? 'Just start small' : 'Paused'}</span>
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+                  <button className="btn-subtle" onClick={() => setShowWrapUp(false)}>Back to Timer</button>
+                  <button className="btn-primary gold" onClick={finishAndHarvest}>
+                    <Cherry size={15} /> {reflection.trim() ? 'Save Reflection & Harvest Fruit' : 'Skip & Harvest Fruit (+25 XP)'}
+                  </button>
+                </div>
               </div>
-            </div>
-            <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-              <button className="btn-subtle" onClick={() => setRunning((r) => !r)}>{running ? 'Pause' : 'Resume'}</button>
-              <button
-                className="btn-primary gold"
-                onClick={() => {
-                  setRunning(false);
-                  onHarvest({
-                    taskId: selectedTask?.taskId || 0,
-                    subjectId: selectedTask?.subjectId || 0,
-                    duration: 2,
-                    note: selectedTask ? SEED_BY_FOG[fog](selectedTask) : 'Completed 2-minute seed',
-                  });
-                }}
-              >
-                <Cherry size={15} /> Harvest Fruit
-              </button>
-            </div>
+            ) : (
+              <>
+                <div className="bloom-ring-wrap">
+                  <svg viewBox="0 0 210 210">
+                    <circle cx="105" cy="105" r="92" fill="none" stroke="rgba(255,255,255,0.12)" strokeWidth="7" />
+                    <circle
+                      cx="105" cy="105" r="92" fill="none" stroke="var(--accent)" strokeWidth="7"
+                      strokeLinecap="round" strokeDasharray="578.05" strokeDashoffset={dashOffset}
+                      style={{ transition: 'stroke-dashoffset 0.5s linear' }}
+                    />
+                  </svg>
+                  <div className="bloom-time">
+                    <strong>{mins}:{secs}</strong>
+                    <span>{running ? 'Just start small' : 'Paused'}</span>
+                  </div>
+                </div>
+                <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
+                  <button className="btn-subtle" onClick={() => setRunning((r) => !r)}>{running ? 'Pause' : 'Resume'}</button>
+                  <button
+                    className="btn-primary gold"
+                    onClick={() => { setRunning(false); setShowWrapUp(true); }}
+                  >
+                    <Cherry size={15} /> Finish &amp; Wrap Up
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         )}
       </div>

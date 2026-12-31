@@ -64,7 +64,6 @@ if ($sessionId > 0) {
 }
 
 // Handle Form Submission for Wrap-up
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_wrapup'])) {
 if ($sessionReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['submit_wrapup'])) {
     $reflection = trim($_POST['reflection'] ?? '');
     $stepStatus = $_POST['step_status'] ?? ''; // 'Done', 'Partly done', 'Parked'
@@ -96,14 +95,6 @@ if ($sessionReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['subm
                 sessionLengthMinutes = $sessionLength";
 
         $saved = false;
-        try {
-            $saved = mysqli_query($conn, $saveWrapupSql);
-        } catch (mysqli_sql_exception $e) {
-            // Fallback for base schema where extra columns might not yet be present
-            $fallbackSql = "INSERT INTO session_wrapups (sessionId, reflection) 
-                VALUES ($sessionId, '$reflectionEsc')
-                ON DUPLICATE KEY UPDATE reflection = '$reflectionEsc'";
-            $saved = mysqli_query($conn, $fallbackSql);
         $initialSaveError = null;
         try {
             $saved = mysqli_query($conn, $saveWrapupSql);
