@@ -125,6 +125,8 @@ $formAction  = 'break_down_task_steps.php?task_id=' . $taskId . '&item_id=' . $i
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <meta name="color-scheme" content="dark light">
+    <script src="botanic_theme.js" defer></script>
     <style>
         .sub-row { display: flex; gap: 8px; align-items: center; margin-bottom: 10px; }
         .sub-row input { flex: 1; }

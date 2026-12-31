@@ -2,12 +2,17 @@
 session_start();
 include '../config/database.php';
 include '../config/admin.php';
+include '../config/semester_lifecycle.php';
 
 // Make database problems throw exceptions so they can be explained below
 mysqli_report(MYSQLI_REPORT_ERROR | MYSQLI_REPORT_STRICT);
 
 $error = '';
 $registerAs = (($_POST['register_as'] ?? 'student') === 'admin') ? 'admin' : 'student';
+$selectedSem = (int) ($_POST['current_semester'] ?? 5); // Default: Year 3, Semester 1
+if ($selectedSem < 1 || $selectedSem > 8) {
+    $selectedSem = 5;
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $name = trim($_POST['name'] ?? '');
@@ -40,8 +45,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             } else {
                 $passwordHash = password_hash($password, PASSWORD_DEFAULT);
                 $role = $registerAs;
-                $insertStmt = mysqli_prepare($conn, 'INSERT INTO students (name, email, password, role) VALUES (?, ?, ?, ?)');
-                mysqli_stmt_bind_param($insertStmt, 'ssss', $name, $email, $passwordHash, $role);
+                $activeTerm = sem_getCurrentAcademicTerm($conn);
+                $termStart = $activeTerm['startDate'] ?? null;
+                $insertStmt = mysqli_prepare($conn, 'INSERT INTO students (name, email, password, role, currentSemester, activeTermStart) VALUES (?, ?, ?, ?, ?, ?)');
+                mysqli_stmt_bind_param($insertStmt, 'ssssis', $name, $email, $passwordHash, $role, $selectedSem, $termStart);
                 mysqli_stmt_execute($insertStmt);
                 $newId = mysqli_insert_id($conn);
                 mysqli_stmt_close($insertStmt);
@@ -75,6 +82,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <meta name="color-scheme" content="dark light">
+    <script src="botanic_theme.js" defer></script>
 </head>
 <body class="auth-page">
     <div class="auth-card">
@@ -105,6 +114,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 <input type="password" name="password" placeholder="Create a password" required>
             </label>
 
+            <label class="field" id="semesterField" <?php echo $registerAs === 'admin' ? 'hidden' : ''; ?>>What semester are you in right now?
+                <select name="current_semester">
+                    <?php for ($s = 1; $s <= 8; $s++): ?>
+                        <option value="<?php echo $s; ?>" <?php echo $selectedSem === $s ? 'selected' : ''; ?>>
+                            Year <?php echo intdiv($s - 1, 2) + 1; ?>, Semester <?php echo (($s - 1) % 2) + 1; ?>
+                        </option>
+                    <?php endfor; ?>
+                </select>
+            </label>
+
             <label class="field" id="adminCodeField" <?php echo $registerAs === 'admin' ? '' : 'hidden'; ?>>Admin invite code
                 <input type="password" name="admin_code" placeholder="Enter the admin invite code" autocomplete="off">
                 <?php if (!adminRegistrationEnabled()): ?>
@@ -121,7 +140,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <script>
         document.querySelectorAll('input[name="register_as"]').forEach(function (radio) {
             radio.addEventListener('change', function () {
-                document.getElementById('adminCodeField').hidden = this.value !== 'admin' || !this.checked;
+                var isAdmin = this.value === 'admin' && this.checked;
+                document.getElementById('adminCodeField').hidden = !isAdmin;
+                document.getElementById('semesterField').hidden = isAdmin;
             });
         });
     </script>

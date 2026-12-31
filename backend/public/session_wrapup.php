@@ -205,6 +205,8 @@ if ($sessionReady && $_SERVER['REQUEST_METHOD'] === 'POST' && isset($_POST['subm
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <meta name="color-scheme" content="dark light">
+    <script src="botanic_theme.js" defer></script>
     <style>
         /* Reduced motion support */
         @media (prefers-reduced-motion: reduce) {

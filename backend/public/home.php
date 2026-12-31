@@ -1,6 +1,7 @@
 <?php
 session_start();
 include '../config/database.php';
+include '../config/semester_lifecycle.php';
 
 if (!isset($_SESSION['studentId'])) {
     header('Location: login.php');
@@ -10,20 +11,16 @@ if (!isset($_SESSION['studentId'])) {
 $studentId = (int) $_SESSION['studentId'];
 $message = '';
 $error = '';
-$requestedSemester = filter_input(INPUT_GET, 'semester', FILTER_VALIDATE_INT);
-$selectedSemester = $requestedSemester !== false && $requestedSemester !== null && $requestedSemester >= 1 && $requestedSemester <= 8
-    ? $requestedSemester
-    : 1;
+$selectedSemester = sem_syncStudentSemester($conn, $studentId);
+$activeTerm = sem_getCurrentAcademicTerm($conn);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     if (isset($_POST['add_subject'])) {
         $subjectName = trim($_POST['subject_name'] ?? '');
         $subjectCode = mysqli_real_escape_string($conn, trim($_POST['subject_code'] ?? ''));
-        $semesterNumber = (int) ($_POST['semester_number'] ?? 0);
+        $semesterNumber = $selectedSemester;
         if ($subjectName === '') {
             $error = 'Subject name cannot be empty.';
-        } elseif ($semesterNumber < 1 || $semesterNumber > 8) {
-            $error = 'Choose a valid semester.';
         } else {
             $subjectName = mysqli_real_escape_string($conn, $subjectName);
             $sql = "INSERT INTO subjects (studentId, subjectName, subjectCode, semesterNumber)
@@ -32,7 +29,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
         if ($error === '' && mysqli_query($conn, $sql)) {
             $message = 'Subject added.';
-            $selectedSemester = $semesterNumber;
         } elseif ($error === '') {
             $error = 'Subject already exists or could not be saved.';
         }
@@ -42,21 +38,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $subjectId = (int) ($_POST['subject_id'] ?? 0);
         $subjectName = trim($_POST['subject_name'] ?? '');
         $subjectCode = mysqli_real_escape_string($conn, trim($_POST['subject_code'] ?? ''));
-        $semesterNumber = (int) ($_POST['semester_number'] ?? 0);
         if ($subjectName === '') {
             $error = 'Subject name cannot be empty.';
-        } elseif ($semesterNumber < 1 || $semesterNumber > 8) {
-            $error = 'Choose a valid semester.';
         } else {
             $subjectName = mysqli_real_escape_string($conn, $subjectName);
             $sql = "UPDATE subjects
-                    SET subjectName = '$subjectName', subjectCode = '$subjectCode', semesterNumber = $semesterNumber
+                    SET subjectName = '$subjectName', subjectCode = '$subjectCode'
                     WHERE subjectId = $subjectId AND studentId = $studentId";
         }
 
         if ($error === '' && mysqli_query($conn, $sql)) {
             $message = 'Subject updated.';
-            $selectedSemester = $semesterNumber;
         } elseif ($error === '') {
             $error = 'Subject already exists or could not be updated.';
         }
@@ -122,17 +114,28 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 $subjects = mysqli_query(
     $conn,
     "SELECT * FROM subjects
-     WHERE studentId = $studentId AND semesterNumber = $selectedSemester
+     WHERE studentId = $studentId AND semesterNumber = $selectedSemester AND isArchived = 0
      ORDER BY sortOrder, subjectId"
 );
 $tasks = mysqli_query(
     $conn,
-    "SELECT academic_tasks.*, subjects.subjectName
+    "SELECT academic_tasks.*, subjects.subjectName, subjects.subjectCode
      FROM academic_tasks
      JOIN subjects ON academic_tasks.subjectId = subjects.subjectId
-     WHERE academic_tasks.studentId = $studentId AND subjects.semesterNumber = $selectedSemester
-     ORDER BY academic_tasks.dueDate, academic_tasks.taskId"
+     WHERE academic_tasks.studentId = $studentId AND subjects.semesterNumber = $selectedSemester AND subjects.isArchived = 0
+     ORDER BY (academic_tasks.dueDate IS NULL), academic_tasks.dueDate ASC, academic_tasks.taskId DESC"
 );
+$missingCiRes = mysqli_query(
+    $conn,
+    "SELECT s.subjectCode, s.subjectName
+     FROM subjects s
+     WHERE s.studentId = $studentId AND s.semesterNumber = $selectedSemester AND s.isArchived = 0
+       AND NOT EXISTS (SELECT 1 FROM academic_tasks t WHERE t.subjectId = s.subjectId AND t.externalEventUid LIKE 'ci-%')"
+);
+$missingCiList = [];
+while ($missingCiRes && ($mr = mysqli_fetch_assoc($missingCiRes))) {
+    $missingCiList[] = trim(($mr['subjectCode'] ? $mr['subjectCode'] . ' - ' : '') . $mr['subjectName']);
+}
 $semesterYear = intdiv($selectedSemester - 1, 2) + 1;
 $semesterInYear = (($selectedSemester - 1) % 2) + 1;
 ?>
@@ -146,15 +149,19 @@ $semesterInYear = (($selectedSemester - 1) % 2) + 1;
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <meta name="color-scheme" content="dark light">
+    <script src="botanic_theme.js" defer></script>
 </head>
 <body>
     <header class="navbar">
         <a class="brand" href="home.php">🚀 StartSmart</a>
         <nav>
-            <a href="home.php">Home</a>
+            <a href="home.php" class="active">Home</a>
+            <a href="calendar.php">Calendar</a>
+            <a href="progress.php">My Forest</a>
             <a href="create_task.php">New Task</a>
             <a href="task_history.php">Task History</a>
-            <a href="import_calendar.php">Import UTM Calendar</a>
+            <a href="extension_sync.php">Extension Sync</a>
             <a href="profile.php">Profile</a>
             <a href="logout.php">Log Out</a>
         </nav>
@@ -162,9 +169,20 @@ $semesterInYear = (($selectedSemester - 1) % 2) + 1;
 
     <main class="container">
         <section class="hero">
-            <h1>Welcome, <?php echo htmlspecialchars($_SESSION['studentName']); ?>! 👋</h1>
-            <p>Pick a task, find what's blocking you, and get started.</p>
+            <h1>Welcome, <?php echo htmlspecialchars($_SESSION['studentName']); ?>!</h1>
+            <p>Focused on Year <?php echo $semesterYear; ?>, Semester <?php echo $semesterInYear; ?>. Pick a task, see its guidelines, and grow your forest.</p>
         </section>
+
+        <?php if (!empty($missingCiList)): ?>
+            <section class="card" style="background: var(--wood-soft); border-color: #e2d2b9;">
+                <div class="section-head">
+                    <h3>Setup Action Items</h3>
+                    <a class="btn btn-small" href="calendar.php">Upload Missing CI</a>
+                </div>
+                <p style="margin:0 0 8px;"><strong>Missing Course Information:</strong> <?php echo htmlspecialchars(implode(', ', $missingCiList)); ?> — upload their CI PDF/XLSX in Calendar so all tests and marks % appear.</p>
+                <p class="note" style="margin:0;"><strong>Groupmate Tip:</strong> For group assignments, upload your team's WhatsApp/Telegram chat export inside any task's <em>AI Hint</em> or <em>Obstacle</em> panel.</p>
+            </section>
+        <?php endif; ?>
 
         <section class="card voice-dump-card">
             <h2>🎙️ Voice dump</h2>
@@ -190,31 +208,14 @@ $semesterInYear = (($selectedSemester - 1) % 2) + 1;
 
         <section class="card">
             <div class="section-head">
-                <h2>📚 Manage Subjects</h2>
-                <span>Year <?php echo $semesterYear; ?> · Semester <?php echo $semesterInYear; ?></span>
+                <h2>Current Semester Subjects</h2>
+                <span class="badge">Year <?php echo $semesterYear; ?> · Semester <?php echo $semesterInYear; ?><?php if ($activeTerm): ?> (<?php echo htmlspecialchars($activeTerm['sessionLabel']); ?>)<?php endif; ?></span>
             </div>
+            <p class="note" style="margin-bottom:14px;">Focused on your active semester only. Past semesters are automatically archived in <a href="task_history.php">Task History</a>.</p>
 
-            <nav class="semester-pagination" aria-label="Choose semester">
-                <?php for ($semester = 1; $semester <= 8; $semester++): ?>
-                    <?php $year = intdiv($semester - 1, 2) + 1; $inYear = (($semester - 1) % 2) + 1; ?>
-                    <a href="home.php?semester=<?php echo $semester; ?>"
-                       <?php echo $semester === $selectedSemester ? 'aria-current="page"' : ''; ?>>
-                        Y<?php echo $year; ?> S<?php echo $inYear; ?>
-                    </a>
-                <?php endfor; ?>
-            </nav>
-
-            <form action="home.php?semester=<?php echo $selectedSemester; ?>" method="POST" class="add-form">
+            <form action="home.php" method="POST" class="add-form">
                 <input type="text" name="subject_name" placeholder="Subject name" required>
                 <input type="text" name="subject_code" placeholder="Code (e.g. SECV3104)">
-                <select name="semester_number" aria-label="Subject semester" required>
-                    <?php for ($semester = 1; $semester <= 8; $semester++): ?>
-                        <?php $year = intdiv($semester - 1, 2) + 1; $inYear = (($semester - 1) % 2) + 1; ?>
-                        <option value="<?php echo $semester; ?>" <?php echo $semester === $selectedSemester ? 'selected' : ''; ?>>
-                            Year <?php echo $year; ?>, Semester <?php echo $inYear; ?>
-                        </option>
-                    <?php endfor; ?>
-                </select>
                 <button type="submit" name="add_subject">+ Add Subject</button>
             </form>
 
@@ -224,18 +225,10 @@ $semesterInYear = (($selectedSemester - 1) % 2) + 1;
                 <?php endif; ?>
                 <?php while ($subject = mysqli_fetch_assoc($subjects)): ?>
                     <div class="subject-row">
-                        <form action="home.php?semester=<?php echo $selectedSemester; ?>" method="POST" class="edit-form">
+                        <form action="home.php" method="POST" class="edit-form">
                             <input type="hidden" name="subject_id" value="<?php echo $subject['subjectId']; ?>">
                             <input type="text" name="subject_name" value="<?php echo htmlspecialchars($subject['subjectName']); ?>" required>
                             <input type="text" name="subject_code" value="<?php echo htmlspecialchars($subject['subjectCode']); ?>">
-                            <select name="semester_number" aria-label="Subject semester" required>
-                                <?php for ($semester = 1; $semester <= 8; $semester++): ?>
-                                    <?php $year = intdiv($semester - 1, 2) + 1; $inYear = (($semester - 1) % 2) + 1; ?>
-                                    <option value="<?php echo $semester; ?>" <?php echo (int) $subject['semesterNumber'] === $semester ? 'selected' : ''; ?>>
-                                        Y<?php echo $year; ?> S<?php echo $inYear; ?>
-                                    </option>
-                                <?php endfor; ?>
-                            </select>
                             <button type="submit" name="rename_subject" class="btn-small">Save</button>
                         </form>
 
@@ -275,18 +268,38 @@ $semesterInYear = (($selectedSemester - 1) % 2) + 1;
             <?php while ($task = mysqli_fetch_assoc($tasks)): ?>
                 <?php
                     $typeSlug = strtolower(str_replace(' ', '-', $task['taskType']));
-                    $overdue = $task['dueDate'] && strtotime($task['dueDate']) < strtotime('today');
+                    $urgencyClass = 'urgency-later';
+                    $dueLabel = 'No due date';
+                    if ($task['dueDate']) {
+                        $daysLeft = (int) floor((strtotime($task['dueDate']) - strtotime('today')) / 86400);
+                        $dueLabel = $task['dueDate'];
+                        if ($daysLeft < 0) {
+                            $urgencyClass = 'urgency-critical';
+                            $dueLabel .= ' (Overdue)';
+                        } elseif ($daysLeft <= 2) {
+                            $urgencyClass = 'urgency-critical';
+                            $dueLabel .= $daysLeft === 0 ? ' (Today)' : " ({$daysLeft}d left)";
+                        } elseif ($daysLeft <= 7) {
+                            $urgencyClass = 'urgency-soon';
+                            $dueLabel .= " ({$daysLeft}d left)";
+                        }
+                    }
+                    $pct = max(0, min(100, (int) ($task['progress'] ?? 0)));
+                    $healthClass = $pct >= 80 ? 'health-high' : ($pct >= 40 ? 'health-mid' : 'health-low');
                 ?>
-                <a class="task-item type-<?php echo $typeSlug; ?>" href="task.php?id=<?php echo $task['taskId']; ?>">
-                    <div>
+                <a class="task-item type-<?php echo $typeSlug; ?> <?php echo $urgencyClass; ?>" href="task.php?id=<?php echo $task['taskId']; ?>">
+                    <div style="flex:1; min-width:0;">
                         <div class="task-title"><?php echo htmlspecialchars($task['title']); ?></div>
                         <div class="task-meta">
                             <?php echo htmlspecialchars($task['subjectName']); ?> ·
                             <span class="badge badge-<?php echo $typeSlug; ?>"><?php echo htmlspecialchars($task['taskType']); ?></span>
                         </div>
+                        <div class="health-track" title="Completion Health: <?php echo $pct; ?>%">
+                            <div class="health-fill <?php echo $healthClass; ?>" style="width: <?php echo $pct; ?>%;"></div>
+                        </div>
                     </div>
-                    <div class="task-due<?php echo $overdue ? ' overdue' : ''; ?>">
-                        📅 <?php echo htmlspecialchars($task['dueDate'] ?: 'No due date'); ?>
+                    <div class="task-due <?php echo $urgencyClass; ?>">
+                        <?php echo htmlspecialchars($dueLabel); ?> · <?php echo $pct; ?>%
                     </div>
                 </a>
             <?php endwhile; ?>

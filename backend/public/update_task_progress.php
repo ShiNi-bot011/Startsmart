@@ -94,6 +94,8 @@ $subjectName = (string) ($task['subjectName'] ?? '');
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <meta name="color-scheme" content="dark light">
+    <script src="botanic_theme.js" defer></script>
     <style>
         .progress-track { background: #e5e7eb; border-radius: 999px; height: 14px; overflow: hidden; margin: 8px 0 4px; }
         .progress-fill { background: var(--success); height: 100%; transition: width 0.3s; }

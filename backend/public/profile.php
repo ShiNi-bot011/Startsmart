@@ -1,6 +1,7 @@
 <?php
 session_start();
 include '../config/database.php';
+include '../config/semester_lifecycle.php';
 
 if (!isset($_SESSION['studentId'])) {
     header('Location: login.php');
@@ -10,6 +11,9 @@ if (!isset($_SESSION['studentId'])) {
 $studentId = (int) $_SESSION['studentId'];
 $message = '';
 $error = '';
+
+$activeSemester = sem_syncStudentSemester($conn, $studentId);
+$activeTerm = sem_getCurrentAcademicTerm($conn);
 
 // Check student details from DB
 $query = mysqli_query($conn, "SELECT * FROM students WHERE studentId = $studentId LIMIT 1");
@@ -57,7 +61,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             try {
                 if (mysqli_query($conn, $updateSql)) {
                     $_SESSION['studentName'] = $name;
-                    $message = 'Profile successfully updated!';
+                    $activeSemester = sem_syncStudentSemester($conn, $studentId);
+                    $message = 'Profile updated! Past semesters have been automatically archived.';
                     // Refresh student data
                     $res = mysqli_query($conn, "SELECT * FROM students WHERE studentId = $studentId LIMIT 1");
                     $student = mysqli_fetch_assoc($res);
@@ -141,12 +146,16 @@ try {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <meta name="color-scheme" content="dark light">
+    <script src="botanic_theme.js" defer></script>
 </head>
 <body>
     <header class="navbar">
         <a class="brand" href="home.php">🚀 StartSmart</a>
         <nav>
             <a href="home.php">Home</a>
+            <a href="calendar.php">Calendar</a>
+            <a href="progress.php">My Forest</a>
             <a href="create_task.php">New Task</a>
             <a href="task_history.php">Task History</a>
             <a href="profile.php" class="active">Profile</a>

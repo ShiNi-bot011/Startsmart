@@ -1,13 +1,15 @@
 <?php
 session_start();
 include '../config/database.php';
+include '../config/semester_lifecycle.php';
 
 if (!isset($_SESSION['studentId'])) {
     header('Location: login.php');
     exit;
 }
 
-$studentId = $_SESSION['studentId'];
+$studentId = (int) $_SESSION['studentId'];
+$currentSemester = sem_syncStudentSemester($conn, $studentId);
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -60,7 +62,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $subjects = mysqli_query(
     $conn,
-    "SELECT * FROM subjects WHERE studentId = $studentId ORDER BY semesterNumber, sortOrder, subjectId"
+    "SELECT * FROM subjects WHERE studentId = $studentId AND semesterNumber = $currentSemester AND isArchived = 0 ORDER BY sortOrder, subjectId"
 );
 $subjectList = [];
 while ($row = mysqli_fetch_assoc($subjects)) {
@@ -77,6 +79,8 @@ while ($row = mysqli_fetch_assoc($subjects)) {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
+    <meta name="color-scheme" content="dark light">
+    <script src="botanic_theme.js" defer></script>
     <style>
         .chip-container {
             display: flex;
@@ -106,9 +110,10 @@ while ($row = mysqli_fetch_assoc($subjects)) {
         <a class="brand" href="home.php">🚀 StartSmart</a>
         <nav>
             <a href="home.php">Home</a>
+            <a href="calendar.php">Calendar</a>
             <a href="create_task.php" class="active">New Task</a>
             <a href="task_history.php">Task History</a>
-            <a href="import_calendar.php">Import UTM Calendar</a>
+            <a href="extension_sync.php">Extension Sync</a>
             <a href="profile.php">Profile</a>
             <a href="logout.php">Log Out</a>
         </nav>
