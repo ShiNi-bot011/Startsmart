@@ -45,7 +45,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                         $_SESSION['studentId'] = $student['studentId'];
                         $_SESSION['studentName'] = $student['name'];
                         $_SESSION['role'] = $isAdmin ? 'admin' : 'student';
-                        header('Location: ' . ($isAdmin ? 'admin.php' : 'home.php'));
+                        header('Location: ' . ($isAdmin ? 'admin.php' : 'app/'));
                         exit;
                     }
                 } else {
