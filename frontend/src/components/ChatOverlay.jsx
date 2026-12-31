@@ -27,7 +27,6 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
   ]);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
-  const [wsDuration, setWsDuration] = useState(2);
   const [addedSteps, setAddedSteps] = useState({});
   const [customMins, setCustomMins] = useState({});
   const [newStepText, setNewStepText] = useState('');
@@ -353,23 +352,6 @@ export default function ChatOverlay({ task, saveTokens, onAddCheck, onToggleChec
                     );
                   })
                 )}
-              </div>
-
-              <div style={{ borderTop: '1px solid var(--glass-border)', paddingTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span className="spec-kicker">Quick Focus Harvest</span>
-                  <div style={{ display: 'flex', gap: 5 }}>
-                    <button className={`seg-pill ${wsDuration === 2 ? 'on' : ''}`} style={{ padding: '4px 9px' }} onClick={() => setWsDuration(2)}>2m</button>
-                    <button className={`seg-pill ${wsDuration === 25 ? 'on' : ''}`} style={{ padding: '4px 9px' }} onClick={() => setWsDuration(25)}>25m</button>
-                  </div>
-                </div>
-                <button
-                  className="btn-primary gold"
-                  style={{ width: '100%' }}
-                  onClick={() => onHarvest({ taskId: task.taskId, subjectId: task.subjectId, duration: wsDuration, note: `Focused on ${task.title}` })}
-                >
-                  <Cherry size={15} /> Complete &amp; Grow 3D Fruit
-                </button>
               </div>
             </div>
           </div>
