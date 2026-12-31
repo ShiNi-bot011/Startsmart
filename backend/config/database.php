@@ -3,9 +3,9 @@
 // Shared MySQL connection for the StartSmart PHP app
 
 $host     = "127.0.0.1";
-$port     = 3306;
+$port     = 8889;
 $username = "root";
-$password = "";
+$password = "root";
 $database = "startsmart";
 
 // 1. Connect to MySQL

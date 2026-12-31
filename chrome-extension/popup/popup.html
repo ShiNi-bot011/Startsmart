@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>StartSmart UTM Sync</title>
+  <style>
+    :root {
+      --forest: #1f3a2e;
+      --sage-soft: #e1e8dc;
+      --bone: #f4f1e8;
+      --paper: #fdfbf6;
+      --muted: #6d776a;
+      --border: #dcd8ca;
+    }
+    * { box-sizing: border-box; }
+    body {
+      width: 320px;
+      margin: 0;
+      padding: 18px;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bone);
+      color: #1d2a22;
+    }
+    .brand {
+      font-family: Georgia, serif;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--forest);
+      margin-bottom: 4px;
+    }
+    .sub {
+      font-size: 12px;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+    .card {
+      background: var(--paper);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    label {
+      display: block;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--forest);
+      margin-bottom: 6px;
+    }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      font-size: 12px;
+      background: #fffefb;
+    }
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12.5px;
+      margin-top: 10px;
+    }
+    .btn {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--forest);
+      background: var(--forest);
+      color: var(--bone);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      margin-top: 8px;
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--forest);
+    }
+    .status {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 10px;
+      line-height: 1.45;
+    }
+  </style>
+</head>
+<body>
+  <div class="brand">StartSmart</div>
+  <p class="sub">UTM e-Learning Sync &amp; PDF Downloader</p>
+
+  <div class="card">
+    <label for="serverUrl">StartSmart App URL</label>
+    <input type="text" id="serverUrl" placeholder="http://localhost:8888/newest%20startsmart/backend/public">
+    <div class="toggle-row">
+      <span>Auto-sync after Moodle login</span>
+      <input type="checkbox" id="autoSyncToggle">
+    </div>
+  </div>
+
+  <button class="btn" id="syncNowBtn">Sync Courses &amp; Download PDFs</button>
+  <button class="btn btn-ghost" id="openAppBtn">Open StartSmart</button>
+
+  <div class="status" id="statusText">Open elearning.utm.my and log in to sync.</div>
+  <pre id="syncLogBox" style="margin-top:10px;padding:10px;background:#fffefb;border:1px solid var(--border);border-radius:10px;font-size:11px;max-height:150px;overflow-y:auto;white-space:pre-wrap;display:none;"></pre>
+
+  <script src="popup.js"></script>
+</body>
+</html>

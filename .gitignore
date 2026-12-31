@@ -23,4 +23,6 @@ node_modules/
 
 # Mail credentials and local mail log
 backend/config/mail.local.php
+backend/config/local_secrets.php
 backend/storage/*.log
+backend/storage/course_files/
