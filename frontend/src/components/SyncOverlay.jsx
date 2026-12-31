@@ -1,7 +1,7 @@
 import React from 'react';
 import { RefreshCw, ExternalLink } from 'lucide-react';
 
-export default function SyncOverlay({ subjects, sync, onRefresh }) {
+export default function SyncOverlay({ subjects, sync, saveTokens, onRefresh }) {
   return (
     <section className="overlay-view">
       <div className="glass-stage-card" style={{ maxWidth: 540, textAlign: 'center' }}>
@@ -10,7 +10,7 @@ export default function SyncOverlay({ subjects, sync, onRefresh }) {
           {subjects.length} Active Courses Synced
         </h2>
 
-        <div style={{ marginBottom: 14 }}>
+        <div style={{ marginBottom: 14, display: 'flex', gap: 6, justifyContent: 'center', flexWrap: 'wrap' }}>
           <span
             className="mini-badge"
             style={{
@@ -20,6 +20,11 @@ export default function SyncOverlay({ subjects, sync, onRefresh }) {
           >
             {sync?.needsSync ? '⏰ Weekly Check Due (7-day interval)' : '✅ Up to Date (1-week interval)'}
           </span>
+          {saveTokens && (
+            <span className="mini-badge" style={{ borderColor: 'var(--gold)', color: 'var(--gold)' }}>
+              🔋 Save Tokens ON · LLM PDF Parsing Paused
+            </span>
+          )}
         </div>
 
         <div style={{ fontFamily: 'var(--mono)', fontSize: '0.73rem', color: 'var(--text-secondary)', marginBottom: 18 }}>

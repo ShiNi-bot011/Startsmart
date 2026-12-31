@@ -26,4 +26,5 @@ export const gardenApi = {
   harvestFruit: (payload) => request('harvest_fruit', payload),
   archiveAction: (subjectId, op) => request('archive_action', { subjectId, op }),
   aiChat: (taskId, message) => request('ai_chat', { taskId, message }),
+  toggleTokenSaver: (enabled) => request('toggle_token_saver', { enabled }),
 };

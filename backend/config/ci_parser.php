@@ -5,6 +5,7 @@
 
 require_once __DIR__ . '/utm_calendar_2026_2027.php';
 require_once __DIR__ . '/ai_obstacles_hints.php';
+require_once __DIR__ . '/token_saver.php';
 
 /**
  * Extracts readable row-by-row text from an .xlsx (Excel) file using PHP's built-in ZipArchive.
@@ -142,6 +143,9 @@ function ci_extractTextFromXlsx(string $xlsxBytes): string
  */
 function ci_extractWithGemini(?string $pdfBytes, string $plainText): ?array
 {
+    if (function_exists('startsmart_isTokenSaverEnabled') && startsmart_isTokenSaverEnabled()) {
+        return null;
+    }
     $apiKey = defined('US005_US009_AI_API_KEY') ? trim(US005_US009_AI_API_KEY) : '';
     if ($apiKey === '' || !function_exists('curl_init')) {
         return null;
@@ -390,6 +394,9 @@ function ci_saveMilestones(mysqli $conn, int $studentId, int $subjectId, string 
  */
 function moodle_extractFromPageSnapshotWithGemini(string $courseCode, string $courseName, string $pageText): array
 {
+    if (function_exists('startsmart_isTokenSaverEnabled') && startsmart_isTokenSaverEnabled()) {
+        return [];
+    }
     $apiKey = defined('US005_US009_AI_API_KEY') ? trim(US005_US009_AI_API_KEY) : '';
     if ($apiKey === '' || trim($pageText) === '' || !function_exists('curl_init')) {
         return [];
@@ -453,6 +460,9 @@ function moodle_extractFromPageSnapshotWithGemini(string $courseCode, string $co
  */
 function ci_classifyAndSummarizePdfWithGemini(string $pdfBytes, string $fileName, string $courseCode = ''): ?array
 {
+    if (function_exists('startsmart_isTokenSaverEnabled') && startsmart_isTokenSaverEnabled()) {
+        return null;
+    }
     $apiKey = defined('US005_US009_AI_API_KEY') ? trim(US005_US009_AI_API_KEY) : '';
     if ($apiKey === '' || $pdfBytes === '' || !function_exists('curl_init')) {
         return null;

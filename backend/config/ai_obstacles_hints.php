@@ -3,6 +3,8 @@
 // Isolated AI & Subject-Context Helper strictly for US005 (Obstacles) & US009 (Hints)
 // Named uniquely so teammates can build their own AI modules without merge conflicts.
 
+require_once __DIR__ . '/token_saver.php';
+
 define('US005_US009_AI_PROVIDER', 'gemini'); // Options: 'gemini', 'groq', 'openai', 'openrouter'
 
 // Load local-only secrets file if present (gitignored), otherwise read GEMINI_API_KEY from environment
@@ -174,6 +176,9 @@ function us005_getSubjectAwareObstaclePromptSet(array $task): array
  */
 function us005_us009_callLLM(string $systemPrompt, string $userPrompt, ?string $pdfBytes = null): ?string
 {
+    if (function_exists('startsmart_isTokenSaverEnabled') && startsmart_isTokenSaverEnabled()) {
+        return null;
+    }
     if (trim(US005_US009_AI_API_KEY) === '' || !function_exists('curl_init')) {
         return null;
     }

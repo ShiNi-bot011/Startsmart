@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Sprout, Sun, MoonStar, Sparkles, Trees, ListChecks, MessageSquare,
-  RefreshCw, Plus, Minus, RotateCcw, X, CheckCircle2,
+  RefreshCw, Plus, Minus, RotateCcw, X, CheckCircle2, BatteryCharging,
 } from 'lucide-react';
 import { gardenApi } from './api';
 import BotanicTree3D from './components/BotanicTree3D';
@@ -23,6 +23,7 @@ export default function App() {
     tasks: [],
     fruits: [],
     sync: null,
+    saveTokens: false,
   });
   const [branchFilter, setBranchFilter] = useState('all');
   const [selectedFruitId, setSelectedFruitId] = useState(null);
@@ -105,6 +106,17 @@ export default function App() {
     }
   }, [loadData, addToast]);
 
+  const handleToggleTokenSaver = useCallback(async () => {
+    const next = !data.saveTokens;
+    try {
+      const res = await gardenApi.toggleTokenSaver(next);
+      setData((prev) => ({ ...prev, saveTokens: !!res.saveTokens }));
+      addToast(res.saveTokens ? 'Save Tokens ON — all Gemini AI calls paused (0 tokens)' : 'Save Tokens OFF — Gemini AI active');
+    } catch (e) {
+      addToast('Could not toggle Save Tokens mode');
+    }
+  }, [data.saveTokens, addToast]);
+
   const selectedFruit = data.fruits.find((f) => f.id === selectedFruitId) || null;
   const activeTask = data.tasks.find((t) => t.taskId === activeTaskId) || data.tasks[0] || null;
 
@@ -135,6 +147,15 @@ export default function App() {
         </div>
 
         <div className="top-cluster">
+          <button
+            className="pill-btn"
+            onClick={handleToggleTokenSaver}
+            title="Pause all Gemini LLM calls (Chat, Hints, Obstacles, CI & PDF parsing) to save tokens"
+            style={data.saveTokens ? { borderColor: 'var(--accent)', background: 'var(--glass-strong)', color: 'var(--accent)' } : undefined}
+          >
+            <BatteryCharging size={15} style={{ color: data.saveTokens ? 'var(--accent)' : 'var(--text-secondary)' }} />
+            <span>{data.saveTokens ? 'Save Tokens: ON' : 'Save Tokens'}</span>
+          </button>
           <button className="pill-btn" onClick={toggleAtmosphere}>
             {isMorning ? <MoonStar size={15} style={{ color: 'var(--gold)' }} /> : <Sun size={15} style={{ color: 'var(--gold)' }} />}
             <span>{isMorning ? 'Night' : 'Morning'}</span>
@@ -246,6 +267,7 @@ export default function App() {
       {view === 'chat' && (
         <ChatOverlay
           task={activeTask}
+          saveTokens={!!data.saveTokens}
           onAddCheck={handleAddCheck}
           onToggleCheck={handleToggleCheck}
           onHarvest={handleHarvest}
@@ -255,6 +277,7 @@ export default function App() {
         <SyncOverlay
           subjects={data.subjects}
           sync={data.sync}
+          saveTokens={!!data.saveTokens}
           onRefresh={() => { loadData(); addToast('Refreshed sync status from MySQL'); }}
         />
       )}

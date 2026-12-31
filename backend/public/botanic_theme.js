@@ -49,6 +49,42 @@
       });
       nav.appendChild(btn);
     }
+
+    if (nav && !document.getElementById('tokenSaverToggle')) {
+      const tBtn = document.createElement('button');
+      tBtn.type = 'button';
+      tBtn.id = 'tokenSaverToggle';
+      tBtn.className = 'botanic-mode-btn';
+      tBtn.title = 'Pause all Gemini LLM calls (Chat, Hints, Obstacles, CI & PDF parsing) to save tokens';
+      tBtn.textContent = '🔋 Save Tokens';
+      let isOn = false;
+
+      const renderTokenBtn = (on) => {
+        isOn = !!on;
+        tBtn.textContent = isOn ? '🔋 Save Tokens: ON' : '🔋 Save Tokens';
+        tBtn.style.borderColor = isOn ? 'var(--accent)' : '';
+        tBtn.style.color = isOn ? 'var(--accent)' : '';
+      };
+
+      fetch('api_garden.php?action=bootstrap', { credentials: 'include' })
+        .then((r) => r.json())
+        .then((d) => { if (d && d.ok) renderTokenBtn(!!d.saveTokens); })
+        .catch(() => {});
+
+      tBtn.addEventListener('click', () => {
+        fetch('api_garden.php?action=toggle_token_saver', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: !isOn }),
+        })
+          .then((r) => r.json())
+          .then((d) => { if (d && d.ok) renderTokenBtn(!!d.saveTokens); })
+          .catch(() => {});
+      });
+
+      nav.appendChild(tBtn);
+    }
   }
 
   window.addEventListener('storage', (e) => {

@@ -23,6 +23,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../config/semester_lifecycle.php';
 require_once __DIR__ . '/../config/ai_obstacles_hints.php';
+require_once __DIR__ . '/../config/token_saver.php';
 
 $studentId = isset($_SESSION['studentId']) ? (int) $_SESSION['studentId'] : 0;
 if ($studentId <= 0) {
@@ -234,6 +235,7 @@ if ($action === 'bootstrap') {
             'nextRecommendedAt' => $nextRec,
             'needsSync' => ($daysSinceSync === null || $daysSinceSync >= 7),
         ],
+        'saveTokens' => startsmart_isTokenSaverEnabled(),
     ], JSON_UNESCAPED_SLASHES);
     exit;
 }
@@ -249,14 +251,17 @@ if ($action === 'add_check' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     if ($clRes && ($row = mysqli_fetch_assoc($clRes))) {
         $checklistId = (int) $row['checklistId'];
     } else {
-        $insC = mysqli_prepare($conn, "INSERT INTO checklists (taskId, status) VALUES (?, 'Accepted')");
+        $insC = mysqli_prepare($conn, 'INSERT INTO checklists (taskId, isAccepted) VALUES (?, 1)');
         mysqli_stmt_bind_param($insC, 'i', $taskId);
         mysqli_stmt_execute($insC);
         $checklistId = (int) mysqli_insert_id($conn);
         mysqli_stmt_close($insC);
     }
-    $insI = mysqli_prepare($conn, 'INSERT INTO checklist_items (checklistId, description, isCompleted, sortOrder) VALUES (?, ?, 0, 99)');
-    mysqli_stmt_bind_param($insI, 'is', $checklistId, $text);
+    $ordRes = mysqli_query($conn, "SELECT COALESCE(MAX(sortOrder), 0) + 1 AS nextOrd FROM checklist_items WHERE checklistId = $checklistId");
+    $nextOrd = ($ordRes && ($or = mysqli_fetch_assoc($ordRes))) ? (int) $or['nextOrd'] : 1;
+
+    $insI = mysqli_prepare($conn, 'INSERT INTO checklist_items (checklistId, description, isCompleted, sortOrder) VALUES (?, ?, 0, ?)');
+    mysqli_stmt_bind_param($insI, 'isi', $checklistId, $text, $nextOrd);
     mysqli_stmt_execute($insI);
     $itemId = (int) mysqli_insert_id($conn);
     mysqli_stmt_close($insI);
@@ -353,6 +358,13 @@ if ($action === 'archive_action' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+if ($action === 'toggle_token_saver' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $enabled = !empty($input['enabled']);
+    startsmart_setTokenSaverEnabled($enabled);
+    echo json_encode(['ok' => true, 'saveTokens' => startsmart_isTokenSaverEnabled()]);
+    exit;
+}
+
 if ($action === 'ai_chat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $taskId = (int) ($input['taskId'] ?? 0);
     $message = trim((string) ($input['message'] ?? ''));
@@ -371,8 +383,11 @@ if ($action === 'ai_chat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $sys = "You are StartSmart's anti-procrastination study coach. Give concise, actionable advice based on the student's attached task guidelines. Return ONLY valid JSON: {\"reply\":\"1-2 sentence encouragement/answer\",\"steps\":[\"Concrete micro-step 1 (2m)\",\"Step 2\",\"Step 3\"]}.";
     $userPrompt = ($taskContext !== '' ? $taskContext . "\n\n" : '') . "Student message: " . $message;
-    $raw = us005_us009_callLLM($sys, $userPrompt, null);
-    $reply = 'Start with one tiny 2-minute action so momentum takes over.';
+    $saveTokensOn = startsmart_isTokenSaverEnabled();
+    $raw = $saveTokensOn ? null : us005_us009_callLLM($sys, $userPrompt, null);
+    $reply = $saveTokensOn
+        ? '[Save Tokens Mode ON · 0 AI tokens used] Start with one tiny 2-minute step from your attached task guidelines below.'
+        : 'Start with one tiny 2-minute action so momentum takes over.';
     $steps = ['Open the task specification PDF and highlight 1 requirement', 'Write a 3-bullet outline or create the starter file', 'Complete a 2-minute focus seed and harvest a fruit'];
     if ($raw && preg_match('/\{[\s\S]*\}/', $raw, $m)) {
         $parsed = json_decode($m[0], true);
