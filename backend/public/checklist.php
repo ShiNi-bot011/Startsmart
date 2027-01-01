@@ -63,8 +63,6 @@ $taskTitle = $task['title'] ?? 'Task';
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <meta name="color-scheme" content="dark light">
-    <script src="botanic_theme.js" defer></script>
 </head>
 <body>
     <header class="navbar">
@@ -73,7 +71,7 @@ $taskTitle = $task['title'] ?? 'Task';
             <a href="home.php">Home</a>
             <a href="create_task.php">New Task</a>
             <a href="task_history.php">Task History</a>
-            <a href="extension_sync.php">Extension Sync</a>
+            <a href="import_calendar.php">Import UTM Calendar</a>
             <a href="profile.php">Profile</a>
             <a href="logout.php">Log Out</a>
         </nav>
@@ -129,7 +127,6 @@ $taskTitle = $task['title'] ?? 'Task';
                 </ol>
 
                 <div class="btn-row" style="margin-top:16px;">
-                    <?php if ($isAccepted): ?><a class="btn" href="update_task_progress.php?task_id=<?php echo $taskId; ?>">Update progress</a><?php endif; ?>
                     <a class="btn" href="edit_checklist.php?task_id=<?php echo $taskId; ?>"><?php echo $isAccepted ? 'Edit checklist' : 'Edit &amp; accept'; ?></a>
                     <a class="btn btn-ghost" href="task.php?id=<?php echo $taskId; ?>">Back to task</a>
                 </div>

@@ -61,8 +61,6 @@ if ($validReset && $_SERVER['REQUEST_METHOD'] === 'POST') {
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="style.css">
-    <meta name="color-scheme" content="dark light">
-    <script src="botanic_theme.js" defer></script>
 </head>
 <body class="auth-page">
     <div class="auth-card">
@@ -97,5 +95,6 @@ if ($validReset && $_SERVER['REQUEST_METHOD'] === 'POST') {
 
         <p class="alt"><a href="login.php">Back to Login</a></p>
     </div>
+    <script src="password_toggle.js"></script>
 </body>
 </html>

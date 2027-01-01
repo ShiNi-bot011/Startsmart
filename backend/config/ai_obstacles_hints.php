@@ -3,17 +3,9 @@
 // Isolated AI & Subject-Context Helper strictly for US005 (Obstacles) & US009 (Hints)
 // Named uniquely so teammates can build their own AI modules without merge conflicts.
 
-require_once __DIR__ . '/token_saver.php';
-
 define('US005_US009_AI_PROVIDER', 'gemini'); // Options: 'gemini', 'groq', 'openai', 'openrouter'
-
-// Load local-only secrets file if present (gitignored), otherwise read GEMINI_API_KEY from environment
-if (file_exists(__DIR__ . '/local_secrets.php')) {
-    require_once __DIR__ . '/local_secrets.php';
-}
-$configuredKey = defined('STARTSMART_GEMINI_API_KEY') ? trim((string) STARTSMART_GEMINI_API_KEY) : '';
-$envKey = getenv('GEMINI_API_KEY') ?: ($_ENV['GEMINI_API_KEY'] ?? '');
-define('US005_US009_AI_API_KEY', $configuredKey !== '' ? $configuredKey : trim($envKey));
+// Uses environment key if present, otherwise default configured key
+define('US005_US009_AI_API_KEY', getenv('GEMINI_API_KEY') ?: 'AQ.Ab8RN6KTFasl6PWiEd7tC527VJ7oMhFIIq6Rr4cpYYWa3-8DtQ');
 define('US005_US009_AI_MODEL', 'gemini-flash-lite-latest');
 
 /**
@@ -172,14 +164,13 @@ function us005_getSubjectAwareObstaclePromptSet(array $task): array
 }
 
 /**
- * Calls the configured LLM API (supports optional PDF attachment for Gemini) if API key is set.
+ * Calls the configured LLM API if US005_US009_AI_API_KEY is set; otherwise returns null
+ * so the caller cleanly uses the built-in context-aware fallback.
  */
-function us005_us009_callLLM(string $systemPrompt, string $userPrompt, ?string $pdfBytes = null): ?string
+function us005_us009_callLLM(string $systemPrompt, string $userPrompt): ?string
 {
-    if (function_exists('startsmart_isTokenSaverEnabled') && startsmart_isTokenSaverEnabled()) {
-        return null;
-    }
-    if (trim(US005_US009_AI_API_KEY) === '' || !function_exists('curl_init')) {
+    if (trim(US005_US009_AI_API_KEY) === '') {
+        $GLOBALS['ai_error'] = 'API key is empty';
         return null;
     }
 
@@ -191,21 +182,11 @@ function us005_us009_callLLM(string $systemPrompt, string $userPrompt, ?string $
     if ($provider === 'gemini') {
         $model = US005_US009_AI_MODEL ?: 'gemini-flash-lite-latest';
         $apiKey = trim(US005_US009_AI_API_KEY);
-        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent";
-        $headers[] = 'x-goog-api-key: ' . $apiKey;
-        $parts = [['text' => $userPrompt]];
-        if ($pdfBytes !== null && $pdfBytes !== '') {
-            $parts[] = [
-                'inline_data' => [
-                    'mime_type' => 'application/pdf',
-                    'data' => base64_encode($pdfBytes),
-                ],
-            ];
-        }
+        $url = "https://generativelanguage.googleapis.com/v1beta/models/{$model}:generateContent?key=" . urlencode($apiKey);
         $payload = [
             'systemInstruction' => ['parts' => [['text' => $systemPrompt]]],
-            'contents' => [['role' => 'user', 'parts' => $parts]],
-            'generationConfig' => ['temperature' => 0.6, 'maxOutputTokens' => 550],
+            'contents' => [['role' => 'user', 'parts' => [['text' => $userPrompt]]]],
+            'generationConfig' => ['temperature' => 0.6, 'maxOutputTokens' => 450],
         ];
     } else {
         if ($provider === 'groq') {
@@ -228,24 +209,26 @@ function us005_us009_callLLM(string $systemPrompt, string $userPrompt, ?string $
         ];
     }
 
-    $ch = curl_init($url);
-    curl_setopt_array($ch, [
-        CURLOPT_RETURNTRANSFER => true,
-        CURLOPT_POST           => true,
-        CURLOPT_HTTPHEADER     => $headers,
-        CURLOPT_POSTFIELDS     => json_encode($payload),
-        CURLOPT_TIMEOUT        => 12,
-        CURLOPT_SSL_VERIFYPEER => false,
-        CURLOPT_SSL_VERIFYHOST => false,
+    // Uses PHP's built-in HTTPS support, so the cURL extension is not needed.
+    $context = stream_context_create([
+        'http' => [
+            'method'        => 'POST',
+            'header'        => implode("\r\n", $headers),
+            'content'       => json_encode($payload),
+            'timeout'       => 12,
+            'ignore_errors' => true, // keep Google's error message on 4xx/5xx
+        ],
     ]);
 
-    $raw = curl_exec($ch);
-    $httpCode = curl_getinfo($ch, CURLINFO_HTTP_CODE);
-    $curlErr = curl_error($ch);
-    curl_close($ch);
+    error_clear_last();
+    $raw = @file_get_contents($url, false, $context);
+    $status = $http_response_header[0] ?? 'No response';
 
-    if ($raw === false || $httpCode < 200 || $httpCode >= 300) {
-        error_log("US005/US009 LLM error ({$provider}, HTTP {$httpCode}): " . ($raw ?: $curlErr));
+    if ($raw === false || !preg_match('/\s2\d\d\b/', $status)) {
+        $msg = json_decode((string) $raw, true)['error']['message'] ?? (error_get_last()['message'] ?? '');
+        $msg = preg_replace('/key=[^&\s)]+/', 'key=***', $msg); // never show the API key
+        $GLOBALS['ai_error'] = "$status: $msg";
+        error_log('GEMINI DEBUG: ' . $GLOBALS['ai_error']);
         return null;
     }
 
@@ -257,18 +240,9 @@ function us005_us009_callLLM(string $systemPrompt, string $userPrompt, ?string $
 }
 
 /**
- * Generates a subject-, task-, and obstacle-aware progressive hint for US009
- * (supports optional PDF bytes, Excel/CSV text, and group chat history).
+ * Generates a subject-, task-, and obstacle-aware progressive hint for US009.
  */
-function us009_generateContextAwareHint(
-    array $task,
-    ?array $obstacle,
-    string $userQuestion,
-    int $hintLevel = 1,
-    ?string $pdfBytes = null,
-    string $docText = '',
-    string $chatText = ''
-): array
+function us009_generateContextAwareHint(array $task, ?array $obstacle, string $userQuestion, int $hintLevel = 1): array
 {
     $ctx = us005_us009_detectAcademicContext($task);
     $subjectLabel = ($ctx['subjectCode'] !== '' ? $ctx['subjectCode'] . ' - ' : '') . $ctx['subjectName'];
@@ -276,8 +250,8 @@ function us009_generateContextAwareHint(
     $obstacleDesc = trim($obstacle['description'] ?? '');
 
     $systemPrompt = "You are StartSmart AI, an academic study coach for Faculty of Computing students at UTM. "
-        . "Give concise, actionable, step-by-step hints (3-5 bullet points max). "
-        . "If group chat history or an assignment PDF/Excel is provided, factor in teammate coordination and exact deliverables without writing the complete solution.";
+        . "Give concise, actionable, step-by-step hints (3-4 bullet points max). "
+        . "Guide the student on HOW to start or debug without writing the complete solution for them.";
 
     $userPrompt = "Subject: {$subjectLabel}\n"
         . "Task Type: {$ctx['taskType']}\n"
@@ -287,14 +261,7 @@ function us009_generateContextAwareHint(
         . "Hint Depth: Level {$hintLevel} (1 = gentle starting nudge, 2 = concrete tactical breakdown)\n"
         . "Student's Specific Question: " . ($userQuestion !== '' ? $userQuestion : 'Help me get unstuck and take the next small step.');
 
-    if ($docText !== '') {
-        $userPrompt .= "\n\nAttached Excel/Document Extract:\n" . substr($docText, 0, 8000);
-    }
-    if ($chatText !== '') {
-        $userPrompt .= "\n\nGroup Chat History (Teammate Coordination):\n" . substr($chatText, 0, 6000);
-    }
-
-    $aiReply = us005_us009_callLLM($systemPrompt, $userPrompt, $pdfBytes);
+    $aiReply = us005_us009_callLLM($systemPrompt, $userPrompt);
     if ($aiReply !== null) {
         return [
             'source' => 'AI Agent (' . strtoupper(US005_US009_AI_PROVIDER) . ')',
@@ -344,7 +311,7 @@ function us009_generateContextAwareHint(
     }
 
     return [
-        'source' => 'Smart Context Engine (AI-Ready Offline Mode)',
+        'source' => 'Smart Context Engine (AI-Ready Offline Mode) - ' . ($GLOBALS['ai_error'] ?? 'empty AI reply'),
         'text'   => implode("\n", array_map(fn($b) => "• " . $b, $bullets)),
     ];
 }
