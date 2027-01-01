@@ -365,6 +365,40 @@ if ($action === 'toggle_token_saver' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     exit;
 }
 
+if ($action === 'create_task' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+    $title = trim((string) ($input['title'] ?? ''));
+    $subjectId = (int) ($input['subjectId'] ?? 0);
+    $dueDate = trim((string) ($input['dueDate'] ?? ''));
+    $taskType = trim((string) ($input['taskType'] ?? 'Individual Assignment'));
+    if ($title === '' || $subjectId <= 0) {
+        echo json_encode(['ok' => false, 'error' => 'Missing title or subjectId']);
+        exit;
+    }
+    $dueParam = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate) ? $dueDate : null;
+    $desc = 'Planted from StartSmart Garden.';
+    $ins = mysqli_prepare($conn, "INSERT INTO academic_tasks (studentId, subjectId, title, description, taskType, dueDate, status, progress) VALUES (?, ?, ?, ?, ?, ?, 'Pending', 0)");
+    mysqli_stmt_bind_param($ins, 'iissss', $studentId, $subjectId, $title, $desc, $taskType, $dueParam);
+    mysqli_stmt_execute($ins);
+    $newTaskId = (int) mysqli_insert_id($conn);
+    mysqli_stmt_close($ins);
+
+    // Seed an initial 2-min starter step
+    $insC = mysqli_prepare($conn, 'INSERT INTO checklists (taskId, isAccepted) VALUES (?, 1)');
+    mysqli_stmt_bind_param($insC, 'i', $newTaskId);
+    mysqli_stmt_execute($insC);
+    $clId = (int) mysqli_insert_id($conn);
+    mysqli_stmt_close($insC);
+
+    $seedStep = 'Write what done looks like (2m)';
+    $insI = mysqli_prepare($conn, 'INSERT INTO checklist_items (checklistId, description, isCompleted, sortOrder) VALUES (?, ?, 0, 1)');
+    mysqli_stmt_bind_param($insI, 'is', $clId, $seedStep);
+    mysqli_stmt_execute($insI);
+    mysqli_stmt_close($insI);
+
+    echo json_encode(['ok' => true, 'taskId' => $newTaskId]);
+    exit;
+}
+
 if ($action === 'ai_chat' && $_SERVER['REQUEST_METHOD'] === 'POST') {
     $taskId = (int) ($input['taskId'] ?? 0);
     $message = trim((string) ($input['message'] ?? ''));
